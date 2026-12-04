@@ -102,3 +102,14 @@ func TestMemoryWFS_RejectsInvalidPaths(t *testing.T) {
 		})
 	}
 }
+
+func TestMemoryWFS_FilesReturnsCopy(t *testing.T) {
+	m := NewMemoryWFS()
+	require.NoError(t, m.WriteFile("f", []byte("before"), 0o644))
+
+	m.Files()["f"][0] = 'X'
+
+	got, err := fs.ReadFile(m, "f")
+	require.NoError(t, err)
+	assert.Equal(t, "before", string(got))
+}

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/template"
 	"unicode"
@@ -66,15 +67,26 @@ func WithoutHostAccess() Option {
 }
 
 // WithLogger sets the logger for the engine and for the sprig function set,
-// which logs deprecation notices. Without it the engine discards its logs.
+// which logs deprecation notices. Without it, or with nil, the engine
+// discards its logs.
 func WithLogger(l *slog.Logger) Option {
 	return func(c *config) {
+		if l == nil {
+			l = slog.New(slog.DiscardHandler)
+		}
 		c.logger = l
 	}
 }
 
-// HostAccessFuncs are the template functions that WithoutHostAccess removes.
-var HostAccessFuncs = []string{"env", "expandenv", "expandEnv", "getHostByName"}
+// hostAccessFuncs is unexported so no importer can shrink the set that
+// WithoutHostAccess removes.
+var hostAccessFuncs = []string{"env", "expandenv", "expandEnv", "getHostByName"}
+
+// HostAccessFuncs returns the names of the template functions that
+// WithoutHostAccess removes.
+func HostAccessFuncs() []string {
+	return slices.Clone(hostAccessFuncs)
+}
 
 // New returns an Engine with the sprig function set, pluralize helpers,
 // wraptmpl and partial. With no options it keeps every function, including
@@ -91,7 +103,7 @@ func New(options ...Option) *Engine {
 
 	fm := sprigin.FuncMapWith(sprigin.WithLogger(cfg.logger))
 	if !cfg.hostAccess {
-		for _, name := range HostAccessFuncs {
+		for _, name := range hostAccessFuncs {
 			delete(fm, name)
 		}
 	}

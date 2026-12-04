@@ -25,7 +25,8 @@ type RWFSArgs struct {
 	ReadFS  rwfs.ReadFS
 	WriteFS rwfs.WriteFS
 	Project *Project
-	// Logger receives debug and warning logs. Nil discards them.
+	// Logger receives the render's logs. Nil discards them. The engine logs
+	// its own template errors through the engine's logger.
 	Logger *slog.Logger
 }
 
@@ -171,11 +172,11 @@ func guardRewrite(args *RWFSArgs) filepathGuard {
 	}
 }
 
-func guardRenderPath(s *engine.Engine, vars any) filepathGuard {
+func guardRenderPath(s *engine.Engine, args *RWFSArgs, vars any) filepathGuard {
 	return func(outpath string, f fs.DirEntry) (string, error) {
 		outpath, err := s.TmplString(outpath, vars)
 		if err != nil {
-			s.Logger().Debug("failed to render project path", "error", err, "path", outpath)
+			args.logger().Debug("failed to render project path", "error", err, "path", outpath)
 			return "", err
 		}
 
@@ -491,7 +492,7 @@ func RenderRWFS(eng *engine.Engine, args *RWFSArgs, vars engine.Vars) error {
 
 	// Path guards apply to all files (skipped and rendered)
 	rewriteGuard := guardRewrite(args)
-	renderPathGuard := guardRenderPath(eng, vars)
+	renderPathGuard := guardRenderPath(eng, args, vars)
 	noClobberGuard := guardNoClobber(args)
 
 	pathGuards := []filepathGuard{
@@ -579,7 +580,7 @@ func RenderRWFS(eng *engine.Engine, args *RWFSArgs, vars engine.Vars) error {
 						}
 
 						// Need per-iteration guards that use iterVars for path rendering
-						iterRenderPathGuard := guardRenderPath(eng, iterVars)
+						iterRenderPathGuard := guardRenderPath(eng, args, iterVars)
 						iterGuards := []filepathGuard{
 							rewriteGuard,
 							iterRenderPathGuard,
@@ -616,7 +617,7 @@ func RenderRWFS(eng *engine.Engine, args *RWFSArgs, vars engine.Vars) error {
 
 					outpath := strings.ReplaceAll(path, token, replacement)
 
-					iterRenderPathGuard := guardRenderPath(eng, iterVars)
+					iterRenderPathGuard := guardRenderPath(eng, args, iterVars)
 					iterGuards := []filepathGuard{
 						rewriteGuard,
 						iterRenderPathGuard,

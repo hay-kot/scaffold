@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func loadTrip(t *testing.T) *sdk.Template {
+func loadTrip(t *testing.T, opts ...sdk.Option) *sdk.Template {
 	t.Helper()
-	tmpl, err := sdk.Load(tripFS())
+	tmpl, err := sdk.Load(tripFS(), opts...)
 	require.NoError(t, err)
 	return tmpl
 }

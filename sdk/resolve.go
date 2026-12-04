@@ -1,6 +1,7 @@
 package sdk
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -67,9 +68,24 @@ func (e *ValidationError) add(name, msg string) {
 //
 // Field problems go into Resolution.Errors, and the error is nil. The error
 // is set only when the answers are valid and a computed value fails to
-// render. Resolve can't be cancelled: a `when` or computed template that
-// loops for a long time runs to the end.
+// render. With [WithLimits], `when` and computed templates run within the
+// limits, and a template past one returns an error that wraps
+// [ErrLimitExceeded]. Without it, Resolve has no bound.
 func (t *Template) Resolve(answers map[string]any) (*Resolution, error) {
+	if t.cfg.limits == (Limits{}) {
+		return t.resolve(t.eng, answers)
+	}
+
+	var res *Resolution
+	err := t.bounded(context.Background(), func(_ context.Context, eng *engine.Engine) error {
+		var err error
+		res, err = t.resolve(eng, answers)
+		return err
+	})
+	return res, err
+}
+
+func (t *Template) resolve(eng *engine.Engine, answers map[string]any) (*Resolution, error) {
 	res := &Resolution{
 		Answers: maps.Clone(answers),
 	}
@@ -96,7 +112,7 @@ func (t *Template) Resolve(answers map[string]any) (*Resolution, error) {
 		res.Answers[q.Name] = v
 	}
 
-	visible := scaffold.VisibleGroups(t.eng, t.groups, res.Answers)
+	visible := scaffold.VisibleGroups(eng, t.groups, res.Answers)
 	for i, group := range t.groups {
 		if !visible[i] {
 			continue
@@ -118,7 +134,7 @@ func (t *Template) Resolve(answers map[string]any) (*Resolution, error) {
 		return res, nil
 	}
 
-	_, vars, err := t.buildVars(res.Answers)
+	_, vars, err := t.buildVars(eng, res.Answers)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +147,7 @@ func (t *Template) Resolve(answers map[string]any) (*Resolution, error) {
 // the renderer uses. Outside project mode the vars' answers get Project set
 // to the template directory name, as in the CLI; answers itself is not
 // changed, so Resolution.Answers holds only what its doc promises.
-func (t *Template) buildVars(answers map[string]any) (*scaffold.Project, engine.Vars, error) {
+func (t *Template) buildVars(eng *engine.Engine, answers map[string]any) (*scaffold.Project, engine.Vars, error) {
 	p := *t.project
 	if p.ProjectMode() {
 		p.Name, _ = answers["Project"].(string)
@@ -141,7 +157,7 @@ func (t *Template) buildVars(answers map[string]any) (*scaffold.Project, engine.
 		answers["Project"] = scaffold.TemplateDirName
 	}
 
-	vars, err := scaffold.BuildVars(t.eng, &p, answers)
+	vars, err := scaffold.BuildVars(eng, &p, answers)
 	if err != nil {
 		return nil, nil, fmt.Errorf("computed values: %w", err)
 	}

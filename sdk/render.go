@@ -3,6 +3,7 @@ package sdk
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/bmatcuk/doublestar/v4"
+	"github.com/hay-kot/scaffold/app/core/engine"
 	"github.com/hay-kot/scaffold/app/core/rwfs"
 	"github.com/hay-kot/scaffold/app/scaffold"
 )
@@ -55,12 +57,61 @@ func (r *Result) Find(pattern string) []File {
 // never touches the disk and never runs hooks. Injections are skipped,
 // because they edit files that already exist in an output directory.
 //
-// It returns a *[ValidationError] when the answers are not valid. Render
-// stops between files when ctx is done and returns ctx.Err(). ctx does not
-// bound CPU or memory inside one file: a template that loops or allocates a
-// lot runs to the end of that file first.
+// It returns a *[ValidationError] when the answers are not valid. When ctx
+// is done, Render stops at the next template step (see [Limits]) or between
+// files, and returns ctx.Err(). Past one of the [WithLimits] limits it
+// returns an error that wraps [ErrLimitExceeded].
 func (t *Template) Render(ctx context.Context, answers map[string]any) (*Result, error) {
-	res, err := t.Resolve(answers)
+	var result *Result
+	err := t.bounded(ctx, func(ctx context.Context, eng *engine.Engine) error {
+		var err error
+		result, err = t.render(ctx, eng, answers)
+		return err
+	})
+	return result, err
+}
+
+// bounded runs fn with a new engine that enforces the template's limits and
+// stops at the next step once ctx is done.
+func (t *Template) bounded(ctx context.Context, fn func(context.Context, *engine.Engine) error) error {
+	if d := t.cfg.limits.Timeout; d > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeoutCause(ctx, d,
+			fmt.Errorf("%w: took longer than %s", ErrLimitExceeded, d))
+		defer cancel()
+	}
+
+	b := &budget{ctx: ctx, maxSteps: t.cfg.limits.MaxSteps}
+	maxOutput := t.cfg.limits.MaxOutputBytes
+	eng := t.newEngine(
+		engine.WithStepCheck(b.step),
+		engine.WithOutputLimit(maxOutput),
+	)
+
+	err := fn(ctx, eng)
+	// A `when` that fails hides its group instead of failing, so a spent
+	// budget can come back as a nil error. Report it anyway.
+	if err == nil && b.err != nil {
+		err = b.err
+	}
+	if err == nil && maxOutput > 0 && eng.Written() > maxOutput {
+		err = fmt.Errorf("%w: more than %d bytes", engine.ErrOutputLimit, maxOutput)
+	}
+
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return context.Cause(ctx)
+	case errors.Is(err, engine.ErrOutputLimit) && !errors.Is(err, ErrLimitExceeded):
+		return fmt.Errorf("%w: %w", ErrLimitExceeded, err)
+	default:
+		return err
+	}
+}
+
+func (t *Template) render(ctx context.Context, eng *engine.Engine, answers map[string]any) (*Result, error) {
+	res, err := t.resolve(eng, answers)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +124,7 @@ func (t *Template) Render(ctx context.Context, answers map[string]any) (*Result,
 		return nil, err
 	}
 
-	project, vars, err := t.buildVars(res.Answers)
+	project, vars, err := t.buildVars(eng, res.Answers)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +133,6 @@ func (t *Template) Render(ctx context.Context, answers map[string]any) (*Result,
 	conf.Inject = nil
 	project.Conf = &conf
 
-	eng := t.newEngine()
 	out := rwfs.NewMemoryWFS()
 
 	err = scaffold.RenderRWFS(eng, &scaffold.RWFSArgs{
@@ -92,9 +142,6 @@ func (t *Template) Render(ctx context.Context, answers map[string]any) (*Result,
 		Logger:  eng.Logger(),
 	}, vars)
 	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
-		}
 		return nil, err
 	}
 
@@ -114,8 +161,33 @@ func (t *Template) Render(ctx context.Context, answers map[string]any) (*Result,
 	return result, nil
 }
 
+// budget stops template execution when ctx is done or after maxSteps steps.
+// Once spent it stays spent. A render runs on one goroutine, so it needs no
+// lock.
+type budget struct {
+	ctx      context.Context
+	maxSteps int64
+	steps    int64
+	err      error
+}
+
+func (b *budget) step() error {
+	if b.err != nil {
+		return b.err
+	}
+	if b.ctx.Err() != nil {
+		b.err = context.Cause(b.ctx)
+		return b.err
+	}
+	b.steps++
+	if b.maxSteps > 0 && b.steps > b.maxSteps {
+		b.err = fmt.Errorf("%w: more than %d template steps", ErrLimitExceeded, b.maxSteps)
+	}
+	return b.err
+}
+
 // ctxWriteFS refuses writes once ctx is done, which stops a render between
-// files. A template can still loop for a long time inside one file.
+// files.
 type ctxWriteFS struct {
 	ctx context.Context
 	rwfs.WriteFS

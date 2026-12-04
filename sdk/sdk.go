@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/hay-kot/scaffold/app/core/engine"
 	"github.com/hay-kot/scaffold/app/scaffold"
@@ -26,6 +27,7 @@ type config struct {
 	funcs  template.FuncMap
 	unsafe bool
 	logger *slog.Logger
+	limits Limits
 }
 
 // WithFuncs adds template functions on top of the default set. A function
@@ -50,6 +52,40 @@ func WithUnsafeFuncs() Option {
 func WithLogger(l *slog.Logger) Option {
 	return func(c *config) {
 		c.logger = l
+	}
+}
+
+// Limits bounds the work of one [Template.Render], and of each preset that
+// [Template.CheckPresets] renders. A zero field means no limit. Past a limit,
+// Render returns an error that wraps [ErrLimitExceeded].
+//
+// Limits bound template execution: loops, partials and output. They do not
+// bound one call of a function that builds a big value, such as sprig's
+// repeat or until; replace those through [WithFuncs] when templates come
+// from people you do not trust.
+type Limits struct {
+	// MaxOutputBytes caps the bytes that templates write in one render:
+	// file contents, file paths, `when` conditions, computed values and the
+	// post message, summed.
+	MaxOutputBytes int64
+	// MaxSteps caps the template steps in one render. Every execution of a
+	// template, partial or {{template}} call is one step, and so is every
+	// range iteration.
+	MaxSteps int64
+	// Timeout caps the wall time of one render. Render checks it, and its
+	// ctx, at every step, so it also stops a loop inside one file.
+	Timeout time.Duration
+}
+
+// ErrLimitExceeded is wrapped by the error Render returns when a render goes
+// past one of its [Limits].
+var ErrLimitExceeded = errors.New("render limit exceeded")
+
+// WithLimits sets the limits for each render. Without it, renders have no
+// limits.
+func WithLimits(l Limits) Option {
+	return func(c *config) {
+		c.limits = l
 	}
 }
 
@@ -115,11 +151,12 @@ func Load(fsys fs.FS, opts ...Option) (*Template, error) {
 	return t, nil
 }
 
-func (t *Template) newEngine() *engine.Engine {
+func (t *Template) newEngine(extra ...engine.Option) *engine.Engine {
 	opts := []engine.Option{
 		engine.WithLogger(t.cfg.logger),
 		engine.WithFuncs(t.cfg.funcs),
 	}
+	opts = append(opts, extra...)
 	if !t.cfg.unsafe {
 		opts = append(opts, engine.WithoutHostAccess())
 	}

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"text/template"
 	"unicode"
 
@@ -36,9 +37,12 @@ func WithDelims(left string, right string) func(*opts) {
 }
 
 type Engine struct {
-	logger   *slog.Logger
-	fm       template.FuncMap
-	partials map[string]*template.Template // Store partial templates
+	logger    *slog.Logger
+	fm        template.FuncMap
+	partials  map[string]*template.Template // Store partial templates
+	stepCheck func() error
+	maxOutput int64
+	written   atomic.Int64
 }
 
 // Option configures an Engine.
@@ -48,6 +52,8 @@ type config struct {
 	funcs      template.FuncMap
 	hostAccess bool
 	logger     *slog.Logger
+	stepCheck  func() error
+	maxOutput  int64
 }
 
 // WithFuncs adds template functions. They are added after the built-in
@@ -110,9 +116,11 @@ func New(options ...Option) *Engine {
 	}
 
 	e := &Engine{
-		logger:   cfg.logger,
-		fm:       fm,
-		partials: map[string]*template.Template{},
+		logger:    cfg.logger,
+		fm:        fm,
+		partials:  map[string]*template.Template{},
+		stepCheck: cfg.stepCheck,
+		maxOutput: cfg.maxOutput,
 	}
 
 	// Template Utilities
@@ -127,6 +135,10 @@ func New(options ...Option) *Engine {
 	fm["toPlural"] = client.Plural
 
 	fm["partial"] = e.partialFunc(0)
+
+	if e.stepCheck != nil {
+		fm[stepFuncName] = e.stepFunc
+	}
 
 	maps.Copy(fm, cfg.funcs)
 
@@ -189,10 +201,15 @@ func (e *Engine) Logger() *slog.Logger {
 }
 
 func (e *Engine) parse(tmpl string, opt opts) (*template.Template, error) {
-	return template.New("scaffold").
+	t, err := template.New("scaffold").
 		Funcs(e.fm).
 		Delims(opt.delimLeft, opt.delimRight).
 		Parse(tmpl)
+	if err != nil {
+		return nil, err
+	}
+	e.instrument(t)
+	return t, nil
 }
 
 func isTemplate(s string) bool {
@@ -254,8 +271,9 @@ func (e *Engine) Factory(reader io.Reader, opfns ...func(*opts)) (*template.Temp
 	return e.parse(string(out), opt)
 }
 
+// Render executes tmpl into w, within the engine's output limit.
 func (e *Engine) Render(w io.Writer, tmpl *template.Template, vars any) error {
-	err := tmpl.Execute(w, vars)
+	err := tmpl.Execute(e.limit(w), vars)
 	if err != nil {
 		return err
 	}

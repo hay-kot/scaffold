@@ -32,6 +32,7 @@ if err != nil {
 | `sdk.WithFuncs(template.FuncMap)` | Adds template functions. A function with a built-in name replaces it. |
 | `sdk.WithUnsafeFuncs()` | Keeps `env`, `expandenv`, `expandEnv` and `getHostByName`. They are removed by default, so a template can't read the host's environment or network. |
 | `sdk.WithLogger(*slog.Logger)` | Receives template and render logs. They are discarded by default. |
+| `sdk.WithLimits(sdk.Limits)` | Bounds each render: `MaxSteps`, `MaxOutputBytes` and `Timeout`. See [Limits](#limits). |
 
 ## Describing the Questions
 
@@ -115,15 +116,30 @@ The rendered files match what `scaffold new` writes, with a few differences:
 
 - Hooks never run.
 - `inject` entries are skipped, because they edit files that already exist in an output directory.
-- Render stops between files when `ctx` is done.
+- Render stops at the next template step when `ctx` is done.
 
 A `Template` is safe for concurrent use, so you can load a scaffold once and render it from many requests.
 
 ### Limits
 
-`ctx` does not bound the work inside one file. Go templates can't be interrupted, so a loop such as `{{ range until 30000000 }}` runs to the end, and `{{ repeat 1500000000 "x" }}` allocates gigabytes before `Render` notices the deadline. `Resolve` takes no `ctx`, and a heavy `when` or computed value runs to the end too. Partials may nest 64 deep; a partial that calls itself fails with an error.
+`Render` checks `ctx` and its limits at every template step: each execution of a file, path, `when`, computed value, partial or `{{ template }}` call, and each `range` iteration. A loop inside one file stops when `ctx` is done or a limit is reached.
 
-If people you don't trust write the templates, render them in a separate worker process with a memory limit, or put a concurrency limit in front of `Render` and `CheckPresets`.
+```go
+tmpl, err := sdk.Load(fsys, sdk.WithLimits(sdk.Limits{
+    MaxSteps:       100_000,
+    MaxOutputBytes: 1 << 20,
+    Timeout:        2 * time.Second,
+}))
+
+_, err = tmpl.Render(ctx, answers)
+if errors.Is(err, sdk.ErrLimitExceeded) {
+    // the template did too much work
+}
+```
+
+Each limit counts per call to `Render`, and per preset in `CheckPresets`. A zero field means no limit, and there are no limits by default. A `Timeout` gives `sdk.ErrLimitExceeded`; a done `ctx` gives `ctx.Err()`.
+
+Limits don't bound one call of a function that builds a big value. `{{ repeat 1500000000 "x" }}` or `{{ until 30000000 }}` allocate before the next step. If people you don't trust write the templates, replace those functions through `sdk.WithFuncs` with versions that cap their counts, and put a concurrency limit in front of `Render` and `CheckPresets`. `Resolve` takes no `ctx`, but it runs `when` and computed values within the same limits. Partials may nest 64 deep; a partial that calls itself fails with an error.
 
 ## Checking Presets
 

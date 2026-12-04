@@ -71,6 +71,7 @@ export default withMermaid(
             { text: "Hooks", link: "/advanced/hooks"},
             { text: "Scaffold Resolution", link: "/advanced/scaffold-resolution"},
             { text: "Testing Scaffolds", link: "/advanced/testing-scaffolds"},
+            { text: "Go Library", link: "/advanced/go-library"},
           ]
         },
       ],

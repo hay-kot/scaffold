@@ -34,16 +34,34 @@ func New(root string) *WFS {
 	}
 }
 
-// MkdirAll wraps os.MkdirAll implementing and Joins the root path to the path
-// before calling os.MkdirAll
+// MkdirAll joins path to the root and calls os.MkdirAll. A path that is
+// absolute or leaves the root fails with fs.ErrInvalid.
 func (o *WFS) MkdirAll(path string, perm fs.FileMode) error {
-	return os.MkdirAll(filepath.Join(o.root, path), perm)
+	full, err := o.join("mkdir", path)
+	if err != nil {
+		return err
+	}
+	return os.MkdirAll(full, perm)
 }
 
-// WriteFile wraps os.WriteFile implementing and Joins the root path to the name/path
-// before calling os.WriteFile
+// WriteFile joins name to the root and calls os.WriteFile. A name that is
+// absolute or leaves the root fails with fs.ErrInvalid.
 func (o *WFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
-	return os.WriteFile(filepath.Join(o.root, name), data, perm)
+	full, err := o.join("write", name)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(full, data, perm)
+}
+
+// join keeps writes inside the root. Rendered paths come from template
+// variables, so a value such as "../x" would otherwise write anywhere the
+// user can.
+func (o *WFS) join(op, name string) (string, error) {
+	if !filepath.IsLocal(name) && filepath.Clean(name) != "." {
+		return "", &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
+	}
+	return filepath.Join(o.root, name), nil
 }
 
 func (o *WFS) RunHook(name string, data []byte, args []string) error {

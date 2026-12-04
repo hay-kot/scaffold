@@ -67,7 +67,8 @@ func (e *ValidationError) add(name, msg string) {
 //
 // Field problems go into Resolution.Errors, and the error is nil. The error
 // is set only when the answers are valid and a computed value fails to
-// render.
+// render. Resolve can't be cancelled: a `when` or computed template that
+// loops for a long time runs to the end.
 func (t *Template) Resolve(answers map[string]any) (*Resolution, error) {
 	res := &Resolution{
 		Answers: maps.Clone(answers),

@@ -119,6 +119,12 @@ The rendered files match what `scaffold new` writes, with a few differences:
 
 A `Template` is safe for concurrent use, so you can load a scaffold once and render it from many requests.
 
+### Limits
+
+`ctx` does not bound the work inside one file. Go templates can't be interrupted, so a loop such as `{{ range until 30000000 }}` runs to the end, and `{{ repeat 1500000000 "x" }}` allocates gigabytes before `Render` notices the deadline. `Resolve` takes no `ctx`, and a heavy `when` or computed value runs to the end too. Partials may nest 64 deep; a partial that calls itself fails with an error.
+
+If people you don't trust write the templates, render them in a separate worker process with a memory limit, or put a concurrency limit in front of `Render` and `CheckPresets`.
+
 ## Checking Presets
 
 `CheckPresets` renders every preset and reports the ones that fail or whose output contains `<no value>`, the text Go templates print for a missing key. It's the library version of the [AST testing](./testing-scaffolds.md) approach, and a cheap check to run before saving an edited scaffold.

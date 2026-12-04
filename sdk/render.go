@@ -56,7 +56,9 @@ func (r *Result) Find(pattern string) []File {
 // because they edit files that already exist in an output directory.
 //
 // It returns a *[ValidationError] when the answers are not valid. Render
-// stops between files when ctx is done and returns ctx.Err().
+// stops between files when ctx is done and returns ctx.Err(). ctx does not
+// bound CPU or memory inside one file: a template that loops or allocates a
+// lot runs to the end of that file first.
 func (t *Template) Render(ctx context.Context, answers map[string]any) (*Result, error) {
 	res, err := t.Resolve(answers)
 	if err != nil {

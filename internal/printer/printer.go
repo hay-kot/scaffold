@@ -5,12 +5,9 @@ import (
 	"io"
 	"strings"
 
+	"github.com/hay-kot/scaffold/app/core/apperrors"
 	"github.com/hay-kot/scaffold/internal/styles"
 )
-
-type ConsoleOutput interface {
-	ConsoleOutput() string
-}
 
 type Printer struct {
 	writer  io.Writer
@@ -52,14 +49,13 @@ func (c *Printer) write(s string) {
 // This is used when an error in the system was unexpected, and the error output
 // should be displayed to the user.
 //
-// If the error implements the ConsoleOutput interface, the ConsoleOutput method
-// will be called to get the error output.
+// A *apperrors.TemplateError at the top of the chain prints with its file
+// location and code context. A wrapped one prints as a plain error.
 func (c *Printer) FatalError(err error) {
 	bldr := &strings.Builder{}
 
-	consoleErr, ok := err.(ConsoleOutput)
-	if ok {
-		bldr.WriteString(consoleErr.ConsoleOutput())
+	if terr, ok := err.(*apperrors.TemplateError); ok { //nolint:errorlint // only an unwrapped error gets the rich output
+		bldr.WriteString(templateErrorOutput(terr))
 		c.write(bldr.String())
 		return
 	}

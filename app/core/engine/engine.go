@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"strings"
 	"text/template"
@@ -37,8 +38,52 @@ type Engine struct {
 	partials map[string]*template.Template // Store partial templates
 }
 
-func New() *Engine {
+// Option configures an Engine.
+type Option func(*config)
+
+type config struct {
+	funcs      template.FuncMap
+	hostAccess bool
+}
+
+// WithFuncs adds template functions. They are added after the built-in
+// functions, so a function with the same name replaces the built-in one.
+func WithFuncs(fm template.FuncMap) Option {
+	return func(c *config) {
+		maps.Copy(c.funcs, fm)
+	}
+}
+
+// WithoutHostAccess removes the template functions that read from the host:
+// env, expandenv, expandEnv and getHostByName. Use it when the people who
+// write templates must not see the host's environment or network.
+func WithoutHostAccess() Option {
+	return func(c *config) {
+		c.hostAccess = false
+	}
+}
+
+// HostAccessFuncs are the template functions that WithoutHostAccess removes.
+var HostAccessFuncs = []string{"env", "expandenv", "expandEnv", "getHostByName"}
+
+// New returns an Engine with the sprig function set, pluralize helpers,
+// wraptmpl and partial. With no options it keeps every function, including
+// the ones that read the host.
+func New(options ...Option) *Engine {
+	cfg := config{
+		funcs:      template.FuncMap{},
+		hostAccess: true,
+	}
+	for _, opt := range options {
+		opt(&cfg)
+	}
+
 	fm := sprigin.FuncMap()
+	if !cfg.hostAccess {
+		for _, name := range HostAccessFuncs {
+			delete(fm, name)
+		}
+	}
 
 	e := &Engine{
 		fm:       fm,
@@ -71,6 +116,8 @@ func New() *Engine {
 
 		return buf.String(), nil
 	}
+
+	maps.Copy(fm, cfg.funcs)
 
 	return e
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -213,7 +214,7 @@ func main() {
 			styles.SetGlobalStyles(rc.Settings.Theme)
 			console = console.WithBase(styles.Base).WithLight(styles.Light)
 
-			ctrl.Prepare(engine.New(), rc)
+			ctrl.Prepare(engine.New(engine.WithLogger(slog.New(zerolog.NewSlogHandler(log.Logger)))), rc)
 			return ctx, nil
 		},
 		Commands: []*cli.Command{

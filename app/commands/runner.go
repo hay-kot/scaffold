@@ -40,7 +40,7 @@ func (ctrl *Controller) runscaffold(cfg runconf) error {
 		return err
 	}
 
-	ok, err := p.Conf.Metadata.IsCompatible(log.Logger, ctrl.Version)
+	ok, err := p.Conf.Metadata.IsCompatible(ctrl.engine.Logger(), ctrl.Version)
 	if err != nil {
 		return err
 	}
@@ -79,6 +79,7 @@ func (ctrl *Controller) runscaffold(cfg runconf) error {
 		Project: p,
 		ReadFS:  scaffoldFS,
 		WriteFS: cfg.outputfs,
+		Logger:  ctrl.engine.Logger(),
 	}
 
 	vars, err = scaffold.BuildVars(ctrl.engine, args.Project, vars)
@@ -160,12 +161,12 @@ func (ctrl *Controller) runHook(
 		return nil
 	}
 
-	err = wfs.RunHook(hookPrefix, []byte(rendered), nil)
-	if err != nil && !errors.Is(err, rwfs.ErrHooksNotSupported) {
-		return err
+	runner, ok := wfs.(rwfs.HookRunner)
+	if !ok {
+		return nil
 	}
 
-	return nil
+	return runner.RunHook(hookPrefix, []byte(rendered), nil)
 }
 
 // shouldRunHooks will resolve the users RunHooks preference and either return the preference

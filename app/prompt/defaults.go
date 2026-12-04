@@ -1,4 +1,4 @@
-package scaffold
+package prompt
 
 func parseDefaultString(value ...any) string {
 	for _, val := range value {

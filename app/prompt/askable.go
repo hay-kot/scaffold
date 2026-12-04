@@ -1,4 +1,4 @@
-package scaffold
+package prompt
 
 import (
 	"strings"

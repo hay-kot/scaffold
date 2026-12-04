@@ -5,14 +5,16 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/template"
 	"unicode"
 
 	"github.com/gertd/go-pluralize"
 	"github.com/go-sprout/sprout/sprigin"
-	"github.com/rs/zerolog/log"
 )
 
 // ErrTemplateIsEmpty is returned when a provided reader is empty.
@@ -33,14 +35,81 @@ func WithDelims(left string, right string) func(*opts) {
 }
 
 type Engine struct {
+	logger   *slog.Logger
 	fm       template.FuncMap
 	partials map[string]*template.Template // Store partial templates
 }
 
-func New() *Engine {
-	fm := sprigin.FuncMap()
+// Option configures an Engine.
+type Option func(*config)
+
+type config struct {
+	funcs      template.FuncMap
+	hostAccess bool
+	logger     *slog.Logger
+}
+
+// WithFuncs adds template functions. They are added after the built-in
+// functions, so a function with the same name replaces the built-in one.
+func WithFuncs(fm template.FuncMap) Option {
+	return func(c *config) {
+		maps.Copy(c.funcs, fm)
+	}
+}
+
+// WithoutHostAccess removes the template functions that read from the host:
+// env, expandenv, expandEnv and getHostByName. Use it when the people who
+// write templates must not see the host's environment or network.
+func WithoutHostAccess() Option {
+	return func(c *config) {
+		c.hostAccess = false
+	}
+}
+
+// WithLogger sets the logger for the engine and for the sprig function set,
+// which logs deprecation notices. Without it, or with nil, the engine
+// discards its logs.
+func WithLogger(l *slog.Logger) Option {
+	return func(c *config) {
+		if l == nil {
+			l = slog.New(slog.DiscardHandler)
+		}
+		c.logger = l
+	}
+}
+
+// hostAccessFuncs is unexported so no importer can shrink the set that
+// WithoutHostAccess removes.
+var hostAccessFuncs = []string{"env", "expandenv", "expandEnv", "getHostByName"}
+
+// HostAccessFuncs returns the names of the template functions that
+// WithoutHostAccess removes.
+func HostAccessFuncs() []string {
+	return slices.Clone(hostAccessFuncs)
+}
+
+// New returns an Engine with the sprig function set, pluralize helpers,
+// wraptmpl and partial. With no options it keeps every function, including
+// the ones that read the host.
+func New(options ...Option) *Engine {
+	cfg := config{
+		funcs:      template.FuncMap{},
+		hostAccess: true,
+		logger:     slog.New(slog.DiscardHandler),
+	}
+	for _, opt := range options {
+		opt(&cfg)
+	}
+
+	fm := sprigin.FuncMapWith(sprigin.WithLogger(cfg.logger))
+	if !cfg.hostAccess {
+		for _, name := range hostAccessFuncs {
+			delete(fm, name)
+		}
+	}
 
 	e := &Engine{
+		logger:   cfg.logger,
 		fm:       fm,
 		partials: map[string]*template.Template{},
 	}
@@ -72,7 +141,14 @@ func New() *Engine {
 		return buf.String(), nil
 	}
 
+	maps.Copy(fm, cfg.funcs)
+
 	return e
+}
+
+// Logger returns the engine's logger. It is never nil.
+func (e *Engine) Logger() *slog.Logger {
+	return e.logger
 }
 
 func (e *Engine) parse(tmpl string, opt opts) (*template.Template, error) {
@@ -98,7 +174,7 @@ func (e *Engine) TmplString(str string, vars any) (string, error) {
 
 	tmpl, err := e.parse(str, opt)
 	if err != nil {
-		log.Err(err).Msg("failed to parse template")
+		e.logger.Error("failed to parse template", "error", err)
 		return "", err
 	}
 
@@ -106,7 +182,7 @@ func (e *Engine) TmplString(str string, vars any) (string, error) {
 
 	err = e.Render(out, tmpl, vars)
 	if err != nil {
-		log.Err(err).Msg("failed to render template")
+		e.logger.Error("failed to render template", "error", err)
 		return "", err
 	}
 
@@ -213,7 +289,7 @@ func (e *Engine) RegisterPartial(name string, content string, opfns ...func(*opt
 		return fmt.Errorf("failed to parse partial template %s: %w", name, err)
 	}
 
-	log.Debug().Str("name", name).Msg("registering partial")
+	e.logger.Debug("registering partial", "name", name)
 	e.partials[name] = tmpl
 	return nil
 }

@@ -1,8 +1,8 @@
-package scaffold
+package prompt
 
 import "testing"
 
-func TestparseDefaultString(t *testing.T) {
+func TestParseDefaultString(t *testing.T) {
 	type tcase struct {
 		name     string
 		inputs   []any
@@ -42,7 +42,7 @@ func TestparseDefaultString(t *testing.T) {
 	}
 }
 
-func TestparseDefaultStrings(t *testing.T) {
+func TestParseDefaultStrings(t *testing.T) {
 	type tcase struct {
 		name     string
 		inputs   []any
@@ -56,14 +56,14 @@ func TestparseDefaultStrings(t *testing.T) {
 			expected: nil,
 		},
 		{
-			name:     "Single string input",
+			name:     "Bare string is not a list",
 			inputs:   []any{"test"},
-			expected: []string{"test"},
+			expected: nil,
 		},
 		{
-			name:     "Multiple inputs with strings",
-			inputs:   []any{42, "test1", true, "test2"},
-			expected: []string{"test1", "test2"},
+			name:     "First list with strings wins",
+			inputs:   []any{42, []any{"test1"}, []any{"test2"}},
+			expected: []string{"test1"},
 		},
 		{
 			name:     "Multiple inputs without strings",
@@ -98,7 +98,7 @@ func TestparseDefaultStrings(t *testing.T) {
 	}
 }
 
-func TestparseDefaultBool(t *testing.T) {
+func TestParseDefaultBool(t *testing.T) {
 	type tcase struct {
 		name     string
 		inputs   []any

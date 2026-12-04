@@ -81,7 +81,10 @@ func Load(fsys fs.FS, opts ...Option) (*Template, error) {
 		opt(&cfg)
 	}
 
-	p, err := scaffold.LoadProject(fsys, scaffold.Options{})
+	// Every render writes to an empty tree, so NoClobber only decides which
+	// file wins when two render to the same path: the first, as in the CLI,
+	// which turns it on unless --overwrite is given.
+	p, err := scaffold.LoadProject(fsys, scaffold.Options{NoClobber: true})
 	if err != nil {
 		return nil, err
 	}

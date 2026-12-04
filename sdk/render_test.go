@@ -191,3 +191,22 @@ presets:
 	var verr *sdk.ValidationError
 	require.ErrorAs(t, err, &verr, "Render still requires a name")
 }
+
+func TestRender_FirstFileWinsOnPathCollision(t *testing.T) {
+	tmpl, err := sdk.Load(fstest.MapFS{
+		"scaffold.yaml": {Data: []byte(`
+questions:
+  - name: name
+    prompt: {message: Name}
+`)},
+		"templates/b.txt":                    {Data: []byte("plain")},
+		"templates/{{ .Scaffold.name }}.txt": {Data: []byte("templated {{ .Scaffold.name }}")},
+	})
+	require.NoError(t, err)
+
+	result, err := tmpl.Render(context.Background(), map[string]any{"name": "b"})
+	require.NoError(t, err)
+	require.Len(t, result.Files, 1)
+	assert.Equal(t, "b.txt", result.Files[0].Path)
+	assert.Equal(t, "plain", string(result.Files[0].Data))
+}

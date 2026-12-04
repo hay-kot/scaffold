@@ -128,14 +128,16 @@ func (t *Template) Resolve(answers map[string]any) (*Resolution, error) {
 }
 
 // buildVars returns a copy of the project named from answers, and the vars
-// the renderer uses. It sets answers["Project"] outside project mode, as the
-// CLI does.
+// the renderer uses. Outside project mode the vars' answers get Project set
+// to the template directory name, as in the CLI; answers itself is not
+// changed, so Resolution.Answers holds only what its doc promises.
 func (t *Template) buildVars(answers map[string]any) (*scaffold.Project, engine.Vars, error) {
 	p := *t.project
 	if p.ProjectMode() {
 		p.Name, _ = answers["Project"].(string)
 	} else {
 		p.Name = scaffold.TemplateDirName
+		answers = maps.Clone(answers)
 		answers["Project"] = scaffold.TemplateDirName
 	}
 

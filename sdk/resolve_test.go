@@ -1,6 +1,7 @@
 package sdk_test
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -27,7 +28,7 @@ func TestResolve_TripPreset(t *testing.T) {
 
 	assert.Equal(t, []string{"trip", "plans", "backpacking", "logistics", "custom"}, res.Visible)
 	assert.Equal(t, []string{"Backpacking", "Remote work"}, res.Answers["activities"])
-	assert.Equal(t, "templates", res.Answers["Project"])
+	assert.NotContains(t, res.Answers, "Project")
 
 	assert.Equal(t, "Thu Sep 24 - Mon Sep 28", res.Computed["dates"])
 	assert.Equal(t, "2026.09.24-portland", res.Computed["folder"])
@@ -295,4 +296,22 @@ questions:
 			assert.Equal(t, tt.valid, res.Valid(), res.Errors.Fields)
 		})
 	}
+}
+
+func TestResolve_AnswersHoldOnlyQuestionsAndCallerKeys(t *testing.T) {
+	tmpl, err := sdk.Load(templateFS(`
+questions:
+  - name: name
+    prompt: {message: Name}
+`, "{{ .Project }} {{ .Scaffold.Project }} {{ .Scaffold.name }}"))
+	require.NoError(t, err)
+
+	res, err := tmpl.Resolve(map[string]any{"name": "a", "extra": "kept"})
+	require.NoError(t, err)
+	require.True(t, res.Valid())
+	assert.Equal(t, map[string]any{"name": "a", "extra": "kept"}, res.Answers)
+
+	result, err := tmpl.Render(context.Background(), map[string]any{"name": "a"})
+	require.NoError(t, err)
+	assert.Equal(t, "templates templates a", string(result.Files[0].Data), "renders still see Project, as in the CLI")
 }

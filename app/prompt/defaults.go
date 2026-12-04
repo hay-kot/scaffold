@@ -10,12 +10,15 @@ func parseDefaultString(value ...any) string {
 	return ""
 }
 
+// parseDefaultStrings returns the first value that holds strings. A
+// scaffold.yaml default decodes as []any; a --default flag parses as []string.
 func parseDefaultStrings(value ...any) []string {
 	for _, val := range value {
 		out := make([]string, 0)
-		// likely to be []interface{} so we need to cast each value
-		// to a string
-		if arr, ok := val.([]interface{}); ok {
+		switch arr := val.(type) {
+		case []string:
+			out = append(out, arr...)
+		case []any:
 			for _, v := range arr {
 				if str, ok := v.(string); ok {
 					out = append(out, str)

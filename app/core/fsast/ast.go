@@ -68,7 +68,10 @@ func Build(subFs fs.FS, root *AstNode) error {
 
 		if file.IsDir() {
 			node.NodeType = DirNodeType
-			subsubFS, _ := fs.Sub(subFs, file.Name())
+			subsubFS, err := fs.Sub(subFs, file.Name())
+			if err != nil {
+				return err
+			}
 
 			err = Build(subsubFS, node)
 			if err != nil {

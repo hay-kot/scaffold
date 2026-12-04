@@ -210,3 +210,39 @@ questions:
 	assert.Equal(t, "b.txt", result.Files[0].Path)
 	assert.Equal(t, "plain", string(result.Files[0].Data))
 }
+
+func TestRender_HostAccessFuncsOffByDefault(t *testing.T) {
+	t.Setenv("SCAFFOLD_SDK_TEST_SECRET", "leaked")
+
+	tests := []struct {
+		fn   string
+		body string
+	}{
+		{fn: "env", body: `{{ env "SCAFFOLD_SDK_TEST_SECRET" }}`},
+		{fn: "expandenv", body: `{{ expandenv "$SCAFFOLD_SDK_TEST_SECRET" }}`},
+		{fn: "expandEnv", body: `{{ expandEnv "$SCAFFOLD_SDK_TEST_SECRET" }}`},
+		{fn: "getHostByName", body: `{{ getHostByName "localhost" }}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.fn, func(t *testing.T) {
+			tmpl, err := sdk.Load(templateFS("questions: []\n", tt.body))
+			require.NoError(t, err)
+
+			result, err := tmpl.Render(context.Background(), nil)
+			require.ErrorContains(t, err, `function "`+tt.fn+`" not defined`)
+			assert.Nil(t, result)
+		})
+	}
+}
+
+func TestRender_WithUnsafeFuncs(t *testing.T) {
+	t.Setenv("SCAFFOLD_SDK_TEST_SECRET", "shown")
+
+	tmpl, err := sdk.Load(templateFS("questions: []\n", `{{ env "SCAFFOLD_SDK_TEST_SECRET" }}`), sdk.WithUnsafeFuncs())
+	require.NoError(t, err)
+
+	result, err := tmpl.Render(context.Background(), nil)
+	require.NoError(t, err)
+	assert.Equal(t, "shown", string(result.Files[0].Data))
+}

@@ -12,6 +12,7 @@ import (
 	"charm.land/glamour/v2"
 	"charm.land/huh/v2"
 	"github.com/hay-kot/scaffold/app/argparse"
+	"github.com/hay-kot/scaffold/app/prompt"
 	"github.com/hay-kot/scaffold/app/scaffold"
 	"github.com/hay-kot/scaffold/app/scaffold/snippets"
 	"github.com/hay-kot/scaffold/internal/styles"
@@ -156,12 +157,12 @@ func (ctrl *Controller) Snip(args []string, flags FlagsSnip) error {
 func (ctrl *Controller) snippetVars(p *scaffold.Project, argvars map[string]any, flags FlagsSnip, messages io.Writer) (map[string]any, error) {
 	if !flags.NoPrompt {
 		input := scaffold.MergeMaps(ctrl.rc.Defaults, argvars)
-		vars, err := p.AskQuestions(input, ctrl.engine, styles.Theme(ctrl.rc.Settings.Theme), messages)
+		vars, err := prompt.AskQuestions(p, input, ctrl.engine, styles.Theme(ctrl.rc.Settings.Theme), messages)
 		if err != nil {
 			return nil, err
 		}
 
-		// AskQuestions names template scaffolds after their "templates"
+		// prompt.AskQuestions names template scaffolds after their "templates"
 		// directory. A snippet has no such directory, so keep the Project
 		// value the user gave, the same as with --no-prompt.
 		setSnippetProject(p, vars, input)

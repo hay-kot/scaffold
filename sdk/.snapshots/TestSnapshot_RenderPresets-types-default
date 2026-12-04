@@ -1,0 +1,21 @@
+demo-proj:  (type=dir)
+	scaffold.txt:  (type=file)
+		root:  (type=engine.Vars)
+		        Project:  (type=string)
+		                value: demo-proj
+		        langs:  (type=[]string)
+		                [0]:  (type=string)
+		                        value: Python
+		
+	types.txt:  (type=file)
+		Has Javascript
+		    false (type=bool)
+		Has Python
+		    true (type=bool)
+		Should Be Int
+		    1 (type=int)
+		Basic Int
+		    3 (type=int)
+		
+
+

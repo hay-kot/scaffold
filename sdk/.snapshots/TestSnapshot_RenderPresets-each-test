@@ -1,0 +1,97 @@
+auth:  (type=dir)
+	handler.go:  (type=file)
+		package auth
+		
+		import "net/http"
+		
+		// Handler returns the HTTP handler for the auth service.
+		func Handler() http.Handler {
+			mux := http.NewServeMux()
+			registerRoutes(mux)
+			return mux
+		}
+		
+	routes.go:  (type=file)
+		package auth
+		
+		import "net/http"
+		
+		func registerRoutes(mux *http.ServeMux) {
+			mux.HandleFunc("/auth", func(w http.ResponseWriter, r *http.Request) {
+				w.Write([]byte("auth service"))
+			})
+		}
+		
+main.go:  (type=file)
+	package main
+	
+	import (
+		"fmt"
+		"net/http"
+		
+		"app/auth"
+		"app/users"
+		"app/posts"
+	)
+	
+	func main() {
+		mux := http.NewServeMux()
+		
+		mux.Handle("/auth/", auth.Handler())
+		mux.Handle("/users/", users.Handler())
+		mux.Handle("/posts/", posts.Handler())
+	
+		fmt.Println("Starting server with 3 services...")
+		http.ListenAndServe(":8080", mux)
+	}
+	
+posts:  (type=dir)
+	handler.go:  (type=file)
+		package posts
+		
+		import "net/http"
+		
+		// Handler returns the HTTP handler for the posts service.
+		func Handler() http.Handler {
+			mux := http.NewServeMux()
+			registerRoutes(mux)
+			return mux
+		}
+		
+	routes.go:  (type=file)
+		package posts
+		
+		import "net/http"
+		
+		func registerRoutes(mux *http.ServeMux) {
+			mux.HandleFunc("/posts", func(w http.ResponseWriter, r *http.Request) {
+				w.Write([]byte("posts service"))
+			})
+		}
+		
+users:  (type=dir)
+	handler.go:  (type=file)
+		package users
+		
+		import "net/http"
+		
+		// Handler returns the HTTP handler for the users service.
+		func Handler() http.Handler {
+			mux := http.NewServeMux()
+			registerRoutes(mux)
+			return mux
+		}
+		
+	routes.go:  (type=file)
+		package users
+		
+		import "net/http"
+		
+		func registerRoutes(mux *http.ServeMux) {
+			mux.HandleFunc("/users", func(w http.ResponseWriter, r *http.Request) {
+				w.Write([]byte("users service"))
+			})
+		}
+		
+
+

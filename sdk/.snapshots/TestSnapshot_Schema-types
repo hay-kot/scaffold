@@ -1,0 +1,44 @@
+{
+  "needs_name": true,
+  "groups": [
+    {
+      "name": "default",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "Project",
+          "kind": "input",
+          "message": "Project Name",
+          "description": "The name your project will be generated with",
+          "default": "",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "langs",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "langs",
+          "kind": "multiselect",
+          "message": "Languages to be used in the project",
+          "default": [],
+          "options": [
+            "JavaScript \u0026 TypeScript",
+            "Python"
+          ],
+          "required": false
+        }
+      ]
+    }
+  ],
+  "presets": {
+    "default": {
+      "Project": "scaffold-test-defaults",
+      "langs": [
+        "Python"
+      ]
+    }
+  }
+}

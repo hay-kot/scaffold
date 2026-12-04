@@ -1,4 +1,7 @@
-package rwfs
+// Package oswfs is the rwfs.WriteFS for a directory on disk. It also runs
+// hooks, so it is kept out of package rwfs, which must stay free of os/exec
+// for programs that render templates without a shell.
+package oswfs
 
 import (
 	"context"
@@ -7,23 +10,25 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+
+	"github.com/hay-kot/scaffold/app/core/rwfs"
 )
 
 var (
-	_ WriteFS    = &OsWFS{}
-	_ HookRunner = &OsWFS{}
+	_ rwfs.WriteFS    = &WFS{}
+	_ rwfs.HookRunner = &WFS{}
 )
 
-type OsWFS struct {
+// WFS reads and writes files below a root directory and runs hooks with the
+// root as the working directory.
+type WFS struct {
 	fs.FS
 	root string
 }
 
-// NewOsWFS returns a new OsWFS with the given root path
-// The root path is used to join the path to the file system for
-// all receiver operations
-func NewOsWFS(root string) *OsWFS {
-	return &OsWFS{
+// New returns a WFS for root. Every path is joined to root.
+func New(root string) *WFS {
+	return &WFS{
 		FS:   os.DirFS(root),
 		root: root,
 	}
@@ -31,17 +36,17 @@ func NewOsWFS(root string) *OsWFS {
 
 // MkdirAll wraps os.MkdirAll implementing and Joins the root path to the path
 // before calling os.MkdirAll
-func (o *OsWFS) MkdirAll(path string, perm fs.FileMode) error {
+func (o *WFS) MkdirAll(path string, perm fs.FileMode) error {
 	return os.MkdirAll(filepath.Join(o.root, path), perm)
 }
 
 // WriteFile wraps os.WriteFile implementing and Joins the root path to the name/path
 // before calling os.WriteFile
-func (o *OsWFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
+func (o *WFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
 	return os.WriteFile(filepath.Join(o.root, name), data, perm)
 }
 
-func (o *OsWFS) RunHook(name string, data []byte, args []string) error {
+func (o *WFS) RunHook(name string, data []byte, args []string) error {
 	tmp, err := writeHook(name, data)
 
 	defer func() {

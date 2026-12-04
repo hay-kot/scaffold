@@ -1,0 +1,530 @@
+trips:  (type=dir)
+	2026.11.25-winter-drive:  (type=dir)
+		packing-list.html:  (type=file)
+			<!doctype html>
+			<html lang="en">
+			<head>
+			<meta charset="utf-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1">
+			<title>Packing list</title>
+			<style>
+			  /*
+			    The printed page is the target. The screen shows the same sheet at the same
+			    scale, so lines wrap on screen exactly where they wrap on paper.
+			
+			    @page cannot read custom properties. To switch paper, change the size in
+			    @page and the two --page values below together (A4 is 210mm by 297mm).
+			  */
+			  @page {
+			    size: letter portrait;
+			    margin: 12mm 14mm;
+			
+			    @bottom-right {
+			      content: counter(page) " / " counter(pages);
+			      color: #7a7a7a;
+			      font: 8pt "Helvetica Neue", Helvetica, Arial, sans-serif;
+			    }
+			  }
+			
+			  /* A list that fits one sheet needs no page number. */
+			  @page :first {
+			    @bottom-right {
+			      content: none;
+			    }
+			  }
+			
+			  :root {
+			    --page-width: 8.5in;
+			    --page-height: 11in;
+			    --page-margin: 12mm 14mm;
+			
+			    --accent: #3d5c4e;
+			    --ink: #333333;
+			    --muted: #7a7a7a;
+			    --box: #555555;
+			    --paper: #ffffff;
+			    --desk: #e8e8e4;
+			  }
+			
+			  * {
+			    box-sizing: border-box;
+			  }
+			
+			  html {
+			    font-size: 9pt;
+			  }
+			
+			  body {
+			    margin: 0;
+			    padding: 0 1rem 3rem;
+			    background: var(--desk);
+			    color: var(--ink);
+			    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+			    line-height: 1.35;
+			  }
+			
+			  .toolbar {
+			    display: flex;
+			    gap: 0.5rem;
+			    justify-content: flex-end;
+			    width: var(--page-width);
+			    max-width: 100%;
+			    margin: 0 auto;
+			    padding: 1rem 0;
+			  }
+			
+			  button {
+			    padding: 0.4rem 0.9rem;
+			    border: 1px solid var(--muted);
+			    border-radius: 4px;
+			    background: var(--paper);
+			    color: var(--ink);
+			    font: inherit;
+			    cursor: pointer;
+			  }
+			
+			  button:hover {
+			    border-color: var(--accent);
+			    color: var(--accent);
+			  }
+			
+			  .sheet {
+			    width: var(--page-width);
+			    max-width: 100%;
+			    min-height: var(--page-height);
+			    margin: 0 auto;
+			    padding: var(--page-margin);
+			    background: var(--paper);
+			    box-shadow: 0 1px 5px rgb(0 0 0 / 0.25);
+			  }
+			
+			  header {
+			    margin-bottom: 1rem;
+			    padding-bottom: 0.9rem;
+			    border-bottom: 2px solid var(--accent);
+			    break-after: avoid;
+			  }
+			
+			  h1 {
+			    margin: 0 0 0.2rem;
+			    color: var(--accent);
+			    font-size: 2rem;
+			    line-height: 1.2;
+			  }
+			
+			  header p {
+			    margin: 0;
+			    color: var(--muted);
+			  }
+			
+			  .divider {
+			    margin: 0 0.6em;
+			  }
+			
+			  .sections {
+			    column-count: 2;
+			    column-gap: 3rem;
+			  }
+			
+			  section {
+			    margin-bottom: 0.9rem;
+			    break-inside: avoid;
+			  }
+			
+			  /*
+			    A section taller than a column cannot stay whole, and Chrome lays out the
+			    rest of the list badly when told to try. The script marks those sections.
+			  */
+			  section.tall {
+			    break-inside: auto;
+			  }
+			
+			  h2 {
+			    margin: 0 0 0.3rem;
+			    color: var(--accent);
+			    font-size: 1rem;
+			    text-transform: uppercase;
+			    break-after: avoid;
+			  }
+			
+			  li {
+			    break-inside: avoid;
+			  }
+			
+			  section p {
+			    margin: 0.2rem 0;
+			    color: var(--muted);
+			  }
+			
+			  ul {
+			    margin: 0;
+			    padding: 0;
+			    list-style: none;
+			  }
+			
+			  label {
+			    display: flex;
+			    gap: 0.65rem;
+			    align-items: baseline;
+			    padding: 0.06rem 0;
+			    cursor: pointer;
+			  }
+			
+			  input[type="checkbox"] {
+			    flex: none;
+			    width: 0.9rem;
+			    height: 0.9rem;
+			    margin: 0;
+			    border: 1px solid var(--box);
+			    border-radius: 0;
+			    appearance: none;
+			    transform: translateY(0.12rem);
+			    print-color-adjust: exact;
+			  }
+			
+			  input[type="checkbox"]:checked {
+			    background: var(--accent);
+			    border-color: var(--accent);
+			  }
+			
+			  /* An empty span has no baseline, so align the box to the line instead. */
+			  li.write-in label {
+			    align-items: flex-end;
+			    padding-top: 0.6rem;
+			  }
+			
+			  li.write-in input[type="checkbox"] {
+			    transform: none;
+			  }
+			
+			  li.write-in span {
+			    flex: 1;
+			    height: 1.2em;
+			    border-bottom: 1px solid var(--muted);
+			  }
+			
+			  li:has(input:checked) {
+			    color: var(--muted);
+			    text-decoration: line-through;
+			  }
+			
+			  @media print {
+			    body {
+			      padding: 0;
+			      background: none;
+			    }
+			
+			    .toolbar {
+			      display: none;
+			    }
+			
+			    .sheet {
+			      width: auto;
+			      max-width: none;
+			      min-height: 0;
+			      padding: 0;
+			      box-shadow: none;
+			    }
+			  }
+			</style>
+			</head>
+			<body>
+			<div class="toolbar">
+			  <button type="button" id="copy">Copy markdown</button>
+			  <button type="button" id="print">Print</button>
+			</div>
+			<div class="sheet">
+			  <header id="header"></header>
+			  <div class="sections" id="sections"></div>
+			</div>
+			
+			<script type="text/markdown" id="source">
+			# Winter Drive Packing List
+			
+			Wed Nov 25 - Sun Nov 29 | Lows in the teens
+			
+			## Everyday (5 days)
+			
+			- [ ] 5 casual shirts
+			- [ ] 3 jeans / casual pants
+			- [ ] Sneakers
+			- [ ] Sleeping tank top
+			- [ ] Sleeping shorts
+			
+			## Layers & Weather
+			
+			- [ ] Winter coat
+			- [ ] Winter boots
+			- [ ] Base layer top + bottom
+			- [ ] Beanie
+			- [ ] Gloves / mittens
+			- [ ] Scarf
+			
+			## Underwear & Socks
+			
+			- [ ] 5 pairs underwear
+			- [ ] 5 pairs regular socks
+			- [ ] 2 pairs wool socks
+			
+			## Essentials
+			
+			- [ ] Wallet + ID
+			- [ ] Keys
+			- [ ] Phone + charger
+			- [ ] Battery bank
+			- [ ] Medications
+			- [ ] Sunglasses
+			- [ ] Car snacks
+			- [ ] Ice scraper and car brush
+			
+			## Toiletries
+			
+			- [ ] Toothbrush + toothpaste
+			- [ ] Deodorant
+			- [ ] Soap + shampoo
+			- [ ] Lip balm
+			- [ ] Ear plugs
+			- [ ] Eye mask
+			
+			## Dog
+			
+			- [ ] 10 dog meals (2 spare)
+			- [ ] Food bowl + water bowl
+			- [ ] Water for the car ride
+			- [ ] Kennel
+			- [ ] Top sheet for bed
+			- [ ] Car blanket
+			- [ ] House blanket
+			- [ ] Harness + collar
+			- [ ] Regular leash
+			- [ ] Long lead
+			- [ ] Toys + ball
+			- [ ] Treats
+			- [ ] Medication
+			- [ ] Night lights + safety vest (walks)
+			
+			## Before You Leave
+			
+			- [ ] Set the thermostat
+			- [ ] Take out the trash
+			
+			## Custom
+			
+			- [ ]
+			- [ ]
+			- [ ]
+			
+			</script>
+			
+			<script>
+			  const source = document.getElementById("source").textContent.trim();
+			  const header = document.getElementById("header");
+			  const sections = document.getElementById("sections");
+			
+			  function append(parent, tag, text) {
+			    const node = document.createElement(tag);
+			    if (text !== undefined) {
+			      node.textContent = text;
+			    }
+			    parent.appendChild(node);
+			    return node;
+			  }
+			
+			  function appendSummary(text) {
+			    const summary = append(header, "p");
+			    text.split(" | ").forEach((part, index) => {
+			      if (index > 0) {
+			        append(summary, "span", "|").className = "divider";
+			      }
+			      summary.append(part);
+			    });
+			  }
+			
+			  // Pages after the first have no header, so the footer carries the title.
+			  // Chrome applies @page rules in source order, so the :first reset has to
+			  // live in this sheet, after the rule it cancels.
+			  function setRunningTitle(title) {
+			    const escaped = title.replace(/["\\]/g, "\\$&");
+			    append(document.head, "style", `
+			      @page {
+			        @bottom-left {
+			          content: "${escaped}";
+			          color: #7a7a7a;
+			          font: 8pt "Helvetica Neue", Helvetica, Arial, sans-serif;
+			        }
+			      }
+			
+			      @page :first {
+			        @bottom-left {
+			          content: none;
+			        }
+			      }
+			    `);
+			  }
+			
+			  let section = null;
+			  let list = null;
+			
+			  for (const raw of source.split("\n")) {
+			    const line = raw.trim();
+			    if (line === "") {
+			      continue;
+			    }
+			
+			    const title = line.match(/^# (.+)$/);
+			    if (title) {
+			      append(header, "h1", title[1]);
+			      document.title = title[1];
+			      setRunningTitle(title[1]);
+			      continue;
+			    }
+			
+			    const heading = line.match(/^## (.+)$/);
+			    if (heading) {
+			      section = append(sections, "section");
+			      append(section, "h2", heading[1]);
+			      list = null;
+			      continue;
+			    }
+			
+			    // The trim above turns a blank "- [ ] " row into "- [ ]".
+			    const item = line.match(/^- \[( |x)\](?: (.+))?$/i);
+			    if (item && section) {
+			      if (!list) {
+			        list = append(section, "ul");
+			      }
+			      const row = append(list, "li");
+			      const label = append(row, "label");
+			      const box = append(label, "input");
+			      box.type = "checkbox";
+			      box.checked = item[1] !== " ";
+			      append(label, "span", item[2] ?? "");
+			      row.classList.toggle("write-in", item[2] === undefined);
+			      continue;
+			    }
+			
+			    if (section) {
+			      append(section, "p", line);
+			      list = null;
+			    } else {
+			      appendSummary(line);
+			    }
+			  }
+			
+			  const rowsPerColumn = 40;
+			  for (const node of sections.children) {
+			    node.classList.toggle("tall", node.querySelectorAll("li, p").length > rowsPerColumn);
+			  }
+			
+			  async function copyText(text) {
+			    try {
+			      await navigator.clipboard.writeText(text);
+			      return;
+			    } catch (err) {
+			      // Some browsers block the clipboard API on file:// pages.
+			    }
+			
+			    const area = append(document.body, "textarea");
+			    area.value = text;
+			    area.select();
+			    document.execCommand("copy");
+			    area.remove();
+			  }
+			
+			  const copyButton = document.getElementById("copy");
+			  copyButton.addEventListener("click", async () => {
+			    await copyText(source + "\n");
+			    copyButton.textContent = "Copied";
+			    setTimeout(() => {
+			      copyButton.textContent = "Copy markdown";
+			    }, 1500);
+			  });
+			
+			  document.getElementById("print").addEventListener("click", () => window.print());
+			</script>
+			</body>
+			</html>
+			
+		packing-list.md:  (type=file)
+			# Winter Drive Packing List
+			
+			Wed Nov 25 - Sun Nov 29 | Lows in the teens
+			
+			## Everyday (5 days)
+			
+			- [ ] 5 casual shirts
+			- [ ] 3 jeans / casual pants
+			- [ ] Sneakers
+			- [ ] Sleeping tank top
+			- [ ] Sleeping shorts
+			
+			## Layers & Weather
+			
+			- [ ] Winter coat
+			- [ ] Winter boots
+			- [ ] Base layer top + bottom
+			- [ ] Beanie
+			- [ ] Gloves / mittens
+			- [ ] Scarf
+			
+			## Underwear & Socks
+			
+			- [ ] 5 pairs underwear
+			- [ ] 5 pairs regular socks
+			- [ ] 2 pairs wool socks
+			
+			## Essentials
+			
+			- [ ] Wallet + ID
+			- [ ] Keys
+			- [ ] Phone + charger
+			- [ ] Battery bank
+			- [ ] Medications
+			- [ ] Sunglasses
+			- [ ] Car snacks
+			- [ ] Ice scraper and car brush
+			
+			## Toiletries
+			
+			- [ ] Toothbrush + toothpaste
+			- [ ] Deodorant
+			- [ ] Soap + shampoo
+			- [ ] Lip balm
+			- [ ] Ear plugs
+			- [ ] Eye mask
+			
+			## Dog
+			
+			- [ ] 10 dog meals (2 spare)
+			- [ ] Food bowl + water bowl
+			- [ ] Water for the car ride
+			- [ ] Kennel
+			- [ ] Top sheet for bed
+			- [ ] Car blanket
+			- [ ] House blanket
+			- [ ] Harness + collar
+			- [ ] Regular leash
+			- [ ] Long lead
+			- [ ] Toys + ball
+			- [ ] Treats
+			- [ ] Medication
+			- [ ] Night lights + safety vest (walks)
+			
+			## Before You Leave
+			
+			- [ ] Set the thermostat
+			- [ ] Take out the trash
+			
+			## Custom
+			
+			- [ ]
+			- [ ]
+			- [ ]
+			
+			
+
+# Winter Drive
+
+- Markdown: `trips/2026.11.25-winter-drive/packing-list.md`
+- Print view: `trips/2026.11.25-winter-drive/packing-list.html`
+

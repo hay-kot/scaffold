@@ -405,7 +405,7 @@ func processFile(eng *engine.Engine, args *RWFSArgs, pf processFileArgs) error {
 
 	buff := bytes.NewBuffer(nil)
 
-	err = tmpl.Execute(buff, pf.vars)
+	err = eng.Render(buff, tmpl, pf.vars)
 	if err != nil {
 		_ = f.Close()
 		terr := apperrors.WrapTemplateError(err, pf.sourcePath).WithDelimiters(delimLeft, delimRight)

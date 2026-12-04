@@ -12,6 +12,7 @@ import (
 	"github.com/hay-kot/scaffold/app/argparse"
 	"github.com/hay-kot/scaffold/app/core/fsast"
 	"github.com/hay-kot/scaffold/app/core/rwfs"
+	"github.com/hay-kot/scaffold/app/core/rwfs/oswfs"
 	"github.com/hay-kot/scaffold/app/prompt"
 	"github.com/hay-kot/scaffold/app/scaffold"
 	"github.com/hay-kot/scaffold/app/scaffold/pkgs"
@@ -50,7 +51,7 @@ func (f FlagsNew) OutputFS() rwfs.WriteFS {
 		return rwfs.NewMemoryWFS()
 	}
 
-	return rwfs.NewOsWFS(f.OutputDir)
+	return oswfs.New(f.OutputDir)
 }
 
 func (ctrl *Controller) New(args []string, flags FlagsNew) error {

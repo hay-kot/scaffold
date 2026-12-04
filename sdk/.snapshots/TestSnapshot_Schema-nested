@@ -1,0 +1,80 @@
+{
+  "needs_name": true,
+  "groups": [
+    {
+      "name": "default",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "Project",
+          "kind": "input",
+          "message": "Project Name",
+          "description": "The name your project will be generated with",
+          "default": "",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "question_1",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "question_1",
+          "kind": "input",
+          "message": "Question 1",
+          "default": "",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "question_2",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "question_2",
+          "kind": "input",
+          "message": "Question 2",
+          "default": "",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "question_3",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "question_3",
+          "kind": "input",
+          "message": "Question 3",
+          "default": "",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "question_4",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "question_4",
+          "kind": "input",
+          "message": "Question 4",
+          "default": "",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "presets": {
+    "default": {
+      "Project": "nested-defaults",
+      "question_1": "Answer 1",
+      "question_2": "Answer 2",
+      "question_3": "Answer 3",
+      "question_4": "Answer 4"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+demo-proj:  (type=dir)
+	file.txt:  (type=file)
+		Hook says:
+		
+
+

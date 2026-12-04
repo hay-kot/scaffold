@@ -37,6 +37,10 @@ func (e *TemplateError) Error() string {
 	return b.String()
 }
 
+func (e *TemplateError) Unwrap() error {
+	return e.Original
+}
+
 // CleanMessage returns the original error message without the text/template
 // location prefix, reworded to read better.
 func (e *TemplateError) CleanMessage() string {

@@ -1,0 +1,28 @@
+{
+  "pre": "# Each Expansion Example\n\nThis example demonstrates multi-file output using the `each` config.\nIt generates a handler and routes file for each service you specify.\n",
+  "needs_name": false,
+  "groups": [
+    {
+      "name": "services",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "services",
+          "kind": "list",
+          "message": "Service names",
+          "default": [],
+          "required": false
+        }
+      ]
+    }
+  ],
+  "presets": {
+    "test": {
+      "services": [
+        "auth",
+        "users",
+        "posts"
+      ]
+    }
+  }
+}

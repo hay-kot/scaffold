@@ -129,4 +129,4 @@ for _, perr := range tmpl.CheckPresets(ctx) {
 }
 ```
 
-Presets go through `Render`, so a preset that leaves a question out gets its default. `scaffold new --no-prompt --preset` leaves that key missing instead.
+Presets go through `Render`, so a preset that leaves a question out gets its default. `scaffold new --no-prompt --preset` leaves that key missing instead. In project mode, a preset with no `Project` renders as `scaffold-check` (`sdk.CheckProjectName`), where the CLI makes up a random name.

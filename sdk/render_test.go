@@ -169,3 +169,25 @@ func TestRender_RecursivePartialIsAnError(t *testing.T) {
 	require.Len(t, errs, 1)
 	assert.ErrorContains(t, errs[0], "nest more than 64 deep")
 }
+
+func TestCheckPresets_ProjectModePresetWithoutName(t *testing.T) {
+	tmpl, err := sdk.Load(fstest.MapFS{
+		"scaffold.yaml": {Data: []byte(`
+questions:
+  - name: color
+    prompt: {message: Color}
+presets:
+  unnamed: {color: red}
+  empty: {Project: "", color: red}
+  named: {Project: mine, color: red}
+`)},
+		"{{ .Project }}/a.txt": {Data: []byte("{{ .Project }} {{ .Scaffold.color }}")},
+	})
+	require.NoError(t, err)
+
+	assert.Empty(t, tmpl.CheckPresets(context.Background()))
+
+	_, err = tmpl.Render(context.Background(), map[string]any{"color": "red"})
+	var verr *sdk.ValidationError
+	require.ErrorAs(t, err, &verr, "Render still requires a name")
+}

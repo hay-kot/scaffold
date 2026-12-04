@@ -167,6 +167,11 @@ func (e PresetError) Unwrap() error {
 
 var noValue = []byte("<no value>")
 
+// CheckProjectName is the project name [Template.CheckPresets] uses for a
+// project-mode preset that has none. The CLI makes up a random one; a fixed
+// name keeps the check's errors the same from run to run.
+const CheckProjectName = "scaffold-check"
+
 // CheckPresets renders every preset, in name order, and returns one error per
 // preset that fails to render or whose files contain "<no value>", the text
 // Go templates print for a missing key. The error names the first line with
@@ -174,10 +179,15 @@ var noValue = []byte("<no value>")
 //
 // Presets go through [Template.Render], so a preset that leaves a question
 // out gets its default, where the CLI's --no-prompt leaves the key missing.
+// In project mode, a preset with no Project gets [CheckProjectName], as the
+// CLI makes up a name for one.
 func (t *Template) CheckPresets(ctx context.Context) []PresetError {
 	var errs []PresetError
 	for _, name := range sortedKeys(t.project.Conf.Presets) {
 		preset := deepCopy(t.project.Conf.Presets[name]).(map[string]any)
+		if project, _ := preset["Project"].(string); t.project.ProjectMode() && project == "" {
+			preset["Project"] = CheckProjectName
+		}
 
 		result, err := t.Render(ctx, preset)
 		if err != nil {

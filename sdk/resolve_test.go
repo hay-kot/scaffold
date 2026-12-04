@@ -70,10 +70,13 @@ func TestResolve_Visibility(t *testing.T) {
 func TestResolve_HiddenGroupKeepsDefaultsAndSkipsValidation(t *testing.T) {
 	tmpl := loadTrip(t)
 
+	// An HTML form sends "" for a checkbox in a hidden group; "" can't
+	// become a bool, and that must not fail a hidden question.
 	res, err := tmpl.Resolve(map[string]any{
-		"trip_name":    "x",
-		"start_date":   "2026-01-02",
-		"trail_nights": "not a number",
+		"trip_name":     "x",
+		"start_date":    "2026-01-02",
+		"trail_nights":  "not a number",
+		"bear_canister": "",
 	})
 	require.NoError(t, err)
 	assert.True(t, res.Valid(), res.Errors.Fields)
@@ -81,13 +84,17 @@ func TestResolve_HiddenGroupKeepsDefaultsAndSkipsValidation(t *testing.T) {
 	assert.Equal(t, false, res.Answers["bear_canister"])
 
 	res, err = tmpl.Resolve(map[string]any{
-		"trip_name":    "x",
-		"start_date":   "2026-01-02",
-		"activities":   []string{"Backpacking"},
-		"trail_nights": "not a number",
+		"trip_name":     "x",
+		"start_date":    "2026-01-02",
+		"activities":    []string{"Backpacking"},
+		"trail_nights":  "not a number",
+		"bear_canister": "",
 	})
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"trail_nights": "must be a whole number"}, res.Errors.Fields)
+	assert.Equal(t, map[string]string{
+		"trail_nights":  "must be a whole number",
+		"bear_canister": "must be true or false",
+	}, res.Errors.Fields)
 	assert.Nil(t, res.Computed)
 }
 

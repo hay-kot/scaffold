@@ -1,0 +1,4 @@
+{{- /* Usage: partial "qty" (list 4 "casual shirt") renders "4 casual shirts". */ -}}
+{{- $n := toInt (index . 0) -}}
+{{- $noun := index . 1 -}}
+{{ $n }} {{ if eq $n 1 }}{{ $noun }}{{ else }}{{ toPlural $noun }}{{ end -}}

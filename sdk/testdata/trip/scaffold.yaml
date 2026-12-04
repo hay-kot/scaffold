@@ -1,0 +1,275 @@
+# yaml-language-server: $schema=https://hay-kot.github.io/scaffold/schema.json
+messages:
+  pre: |
+    # Packing list
+
+    Answer the questions about your trip. The answers decide which items land on the list.
+  post: |
+    # {{ .Scaffold.trip_name }}
+
+    - Markdown: `trips/{{ .Computed.folder }}/packing-list.md`
+    - Print view: `trips/{{ .Computed.folder }}/packing-list.html`
+
+questions:
+  - name: "trip_name"
+    group: "trip"
+    prompt:
+      message: "Trip name"
+      description: "Used as the title and the folder name"
+    validate:
+      required: true
+
+  # toDate turns an impossible date into year 0001 without an error, so the
+  # regex has to reject those itself. Its four branches are: months with 31
+  # days, months with 30 days, February up to the 28th, and February 29th in
+  # a leap year.
+  - name: "start_date"
+    group: "trip"
+    prompt:
+      message: "Start date"
+      description: "YYYY-MM-DD"
+    validate:
+      required: true
+      match:
+        regex: '^(\d{4}-(0[13578]|1[02])-(0[1-9]|[12]\d|3[01])|\d{4}-(0[469]|11)-(0[1-9]|[12]\d|30)|\d{4}-02-(0[1-9]|1\d|2[0-8])|(\d\d(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29)$'
+        message: "must be a real date, written as YYYY-MM-DD"
+
+  - name: "nights"
+    group: "trip"
+    prompt:
+      message: "How many nights in total?"
+      default: "3"
+    validate:
+      required: true
+      match:
+        regex: "^[0-9]+$"
+        message: "must be a whole number"
+
+  - name: "notes"
+    group: "trip"
+    prompt:
+      message: "Notes for the header"
+      description: "Optional. Separate notes with | like: Friday rain likely | Lows in the 30s"
+
+  - name: "activities"
+    group: "plans"
+    prompt:
+      multi: true
+      message: "What are you doing?"
+      options:
+        - "Backpacking"
+        - "Day hiking"
+        - "Swimming"
+        - "Remote work"
+
+  - name: "conditions"
+    group: "plans"
+    prompt:
+      multi: true
+      message: "What conditions do you expect?"
+      options:
+        - "Rain"
+        - "Cold"
+        - "Snow / freezing"
+        - "Strong sun"
+
+  - name: "trail_nights"
+    group: "backpacking"
+    when: '{{ has "Backpacking" .activities }}'
+    prompt:
+      message: "How many of those nights are on trail?"
+      default: "1"
+    validate:
+      required: true
+      match:
+        regex: "^[0-9]+$"
+        message: "must be a whole number"
+
+  - name: "bear_canister"
+    group: "backpacking"
+    prompt:
+      confirm: "Is a bear canister required?"
+
+  - name: "shared_sleeping"
+    group: "logistics"
+    prompt:
+      confirm: "Are you sleeping in a shared or public space?"
+      description: "Living room, couch, hostel, shared cabin"
+
+  - name: "laundry"
+    group: "logistics"
+    prompt:
+      confirm: "Can you do laundry during the trip?"
+
+  - name: "flying"
+    group: "logistics"
+    prompt:
+      confirm: "Are you flying?"
+
+  - name: "dog"
+    group: "logistics"
+    prompt:
+      confirm: "Is the dog coming?"
+
+  - name: "driving"
+    group: "logistics"
+    prompt:
+      confirm: "Are you driving?"
+
+  - name: "custom_items"
+    group: "custom"
+    prompt:
+      loop: true
+      message: "Anything else to pack?"
+      description: "One item per entry. Leave it empty to move on"
+
+  - name: "before_leaving"
+    group: "custom"
+    prompt:
+      loop: true
+      message: "Anything to do before you leave?"
+      description: "One task per entry. Leave it empty to move on"
+
+  - name: "blank_rows"
+    group: "custom"
+    prompt:
+      message: "Blank rows to write in by hand"
+      default: "3"
+    validate:
+      required: true
+      match:
+        regex: "^[0-9]+$"
+        message: "must be a whole number"
+
+# Computed values cannot read each other, so each one works from the raw answers.
+# A hidden question still reports its default, which is why the trail values
+# check for "Backpacking" instead of trusting trail_nights on its own.
+computed:
+  folder: >-
+    {{- .Scaffold.start_date | replace "-" "." -}}
+    -
+    {{- regexReplaceAll "[^a-z0-9]+" (toLower .Scaffold.trip_name) "-" | trimAll "-" -}}
+
+  # The end date aims at midday. Counting whole days from midnight lands on
+  # the wrong date when the trip crosses the end of daylight saving time.
+  dates: >-
+    {{- $start := toDate "2006-01-02" .Scaffold.start_date -}}
+    {{- $nights := toInt .Scaffold.nights -}}
+    {{- $start | date "Mon Jan 2" -}}
+    {{- if gt $nights 0 }} - {{ $start | dateModify (printf "%dh" (add 12 (mul 24 $nights))) | date "Mon Jan 2" -}}
+    {{- end -}}
+
+  backpacking: '{{ has "Backpacking" .Scaffold.activities }}'
+  hiking: '{{ has "Day hiking" .Scaffold.activities }}'
+  swimming: '{{ has "Swimming" .Scaffold.activities }}'
+  working: '{{ has "Remote work" .Scaffold.activities }}'
+
+  rain: '{{ has "Rain" .Scaffold.conditions }}'
+  # Snow / freezing implies Cold, so the beanie and ice scraper come along too.
+  cold: '{{ or (has "Cold" .Scaffold.conditions) (has "Snow / freezing" .Scaffold.conditions) }}'
+  freezing: '{{ has "Snow / freezing" .Scaffold.conditions }}'
+  sun: '{{ has "Strong sun" .Scaffold.conditions }}'
+
+  custom: '{{ or (not (empty .Scaffold.custom_items)) (gt (toInt .Scaffold.blank_rows) 0) }}'
+
+  # Dinner each night and breakfast each morning after, plus 2 spare meals.
+  dog_meals: '{{ add 2 (mul 2 (toInt .Scaffold.nights)) }}'
+
+  trail_nights: >-
+    {{- if has "Backpacking" .Scaffold.activities -}}
+      {{- toInt .Scaffold.trail_nights -}}
+    {{- else -}}
+      0
+    {{- end -}}
+
+  # Days off trail, counting the travel day. Laundry caps it at 4.
+  town_days: >-
+    {{- $trail := 0 -}}
+    {{- if has "Backpacking" .Scaffold.activities -}}
+      {{- $trail = toInt .Scaffold.trail_nights -}}
+    {{- end -}}
+    {{- $days := add 1 (max 0 (sub (toInt .Scaffold.nights) $trail)) -}}
+    {{- if .Scaffold.laundry -}}
+      {{- min 4 $days -}}
+    {{- else -}}
+      {{- $days -}}
+    {{- end -}}
+
+rewrites:
+  - from: templates/list.md
+    to: "trips/{{ .Computed.folder }}/packing-list.md"
+  - from: templates/list.html
+    to: "trips/{{ .Computed.folder }}/packing-list.html"
+
+presets:
+  mixed:
+    trip_name: "Portland"
+    start_date: "2026-09-24"
+    nights: "4"
+    notes: "City: highs 60s, lows mid-40s | Friday rain likely | Mountain nights may hit the 30s"
+    activities: ["Backpacking", "Remote work"]
+    trail_nights: "1"
+    bear_canister: false
+    conditions: ["Rain", "Cold"]
+    shared_sleeping: true
+    laundry: false
+    flying: true
+    dog: false
+    driving: false
+    custom_items: []
+    before_leaving: []
+    blank_rows: "0"
+
+  town:
+    trip_name: "Weekend In Town"
+    start_date: "2026-10-31"
+    nights: "1"
+    notes: ""
+    activities: ["Swimming", "Day hiking"]
+    trail_nights: "1"
+    bear_canister: false
+    conditions: ["Strong sun"]
+    shared_sleeping: false
+    laundry: true
+    flying: false
+    dog: true
+    driving: true
+    custom_items: ["Beach umbrella", "Cooler"]
+    before_leaving: []
+    blank_rows: "2"
+
+  trail:
+    trip_name: "Sierra Loop"
+    start_date: "2027-07-10"
+    nights: "6"
+    notes: ""
+    activities: ["Backpacking"]
+    trail_nights: "6"
+    bear_canister: true
+    conditions: []
+    shared_sleeping: false
+    laundry: false
+    flying: false
+    dog: false
+    driving: true
+    custom_items: []
+    before_leaving: []
+    blank_rows: "0"
+
+  winter:
+    trip_name: "Winter Drive"
+    start_date: "2026-11-25"
+    nights: "4"
+    notes: "Lows in the teens"
+    activities: []
+    trail_nights: "1"
+    bear_canister: false
+    conditions: ["Snow / freezing"]
+    shared_sleeping: true
+    laundry: false
+    flying: false
+    dog: true
+    driving: true
+    custom_items: []
+    before_leaving: ["Set the thermostat", "Take out the trash"]
+    blank_rows: "3"

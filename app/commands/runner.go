@@ -40,7 +40,7 @@ func (ctrl *Controller) runscaffold(cfg runconf) error {
 		return err
 	}
 
-	ok, err := p.Conf.Metadata.IsCompatible(log.Logger, ctrl.Version)
+	ok, err := p.Conf.Metadata.IsCompatible(ctrl.engine.Logger(), ctrl.Version)
 	if err != nil {
 		return err
 	}
@@ -79,6 +79,7 @@ func (ctrl *Controller) runscaffold(cfg runconf) error {
 		Project: p,
 		ReadFS:  scaffoldFS,
 		WriteFS: cfg.outputfs,
+		Logger:  ctrl.engine.Logger(),
 	}
 
 	vars, err = scaffold.BuildVars(ctrl.engine, args.Project, vars)

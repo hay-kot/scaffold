@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"path/filepath"
 	"strings"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/gertd/go-pluralize"
 	"github.com/go-sprout/sprout/sprigin"
-	"github.com/rs/zerolog/log"
 )
 
 // ErrTemplateIsEmpty is returned when a provided reader is empty.
@@ -34,6 +34,7 @@ func WithDelims(left string, right string) func(*opts) {
 }
 
 type Engine struct {
+	logger   *slog.Logger
 	fm       template.FuncMap
 	partials map[string]*template.Template // Store partial templates
 }
@@ -44,6 +45,7 @@ type Option func(*config)
 type config struct {
 	funcs      template.FuncMap
 	hostAccess bool
+	logger     *slog.Logger
 }
 
 // WithFuncs adds template functions. They are added after the built-in
@@ -63,6 +65,14 @@ func WithoutHostAccess() Option {
 	}
 }
 
+// WithLogger sets the logger for the engine and for the sprig function set,
+// which logs deprecation notices. Without it the engine discards its logs.
+func WithLogger(l *slog.Logger) Option {
+	return func(c *config) {
+		c.logger = l
+	}
+}
+
 // HostAccessFuncs are the template functions that WithoutHostAccess removes.
 var HostAccessFuncs = []string{"env", "expandenv", "expandEnv", "getHostByName"}
 
@@ -73,12 +83,13 @@ func New(options ...Option) *Engine {
 	cfg := config{
 		funcs:      template.FuncMap{},
 		hostAccess: true,
+		logger:     slog.New(slog.DiscardHandler),
 	}
 	for _, opt := range options {
 		opt(&cfg)
 	}
 
-	fm := sprigin.FuncMap()
+	fm := sprigin.FuncMapWith(sprigin.WithLogger(cfg.logger))
 	if !cfg.hostAccess {
 		for _, name := range HostAccessFuncs {
 			delete(fm, name)
@@ -86,6 +97,7 @@ func New(options ...Option) *Engine {
 	}
 
 	e := &Engine{
+		logger:   cfg.logger,
 		fm:       fm,
 		partials: map[string]*template.Template{},
 	}
@@ -122,6 +134,11 @@ func New(options ...Option) *Engine {
 	return e
 }
 
+// Logger returns the engine's logger. It is never nil.
+func (e *Engine) Logger() *slog.Logger {
+	return e.logger
+}
+
 func (e *Engine) parse(tmpl string, opt opts) (*template.Template, error) {
 	return template.New("scaffold").
 		Funcs(e.fm).
@@ -145,7 +162,7 @@ func (e *Engine) TmplString(str string, vars any) (string, error) {
 
 	tmpl, err := e.parse(str, opt)
 	if err != nil {
-		log.Err(err).Msg("failed to parse template")
+		e.logger.Error("failed to parse template", "error", err)
 		return "", err
 	}
 
@@ -153,7 +170,7 @@ func (e *Engine) TmplString(str string, vars any) (string, error) {
 
 	err = e.Render(out, tmpl, vars)
 	if err != nil {
-		log.Err(err).Msg("failed to render template")
+		e.logger.Error("failed to render template", "error", err)
 		return "", err
 	}
 
@@ -260,7 +277,7 @@ func (e *Engine) RegisterPartial(name string, content string, opfns ...func(*opt
 		return fmt.Errorf("failed to parse partial template %s: %w", name, err)
 	}
 
-	log.Debug().Str("name", name).Msg("registering partial")
+	e.logger.Debug("registering partial", "name", name)
 	e.partials[name] = tmpl
 	return nil
 }

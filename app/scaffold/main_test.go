@@ -3,12 +3,8 @@ package scaffold
 import (
 	"embed"
 	"io/fs"
-	"os"
-	"testing"
 
 	"github.com/hay-kot/scaffold/app/core/engine"
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 )
 
 var (
@@ -307,11 +303,4 @@ func EachExpandFileProject() *Project {
 			},
 		},
 	}
-}
-
-func TestMain(m *testing.M) {
-	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr})
-	log.Logger = log.With().Logger().Level(zerolog.DebugLevel)
-
-	os.Exit(m.Run())
 }

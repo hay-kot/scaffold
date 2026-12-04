@@ -3,7 +3,6 @@ package scaffold
 import (
 	"testing"
 
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -69,8 +68,7 @@ func TestMetadata_IsCompatible(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := Metadata{MinimumVersion: tt.minimumVersion}
-			logger := log.With().Logger()
-			result, err := m.IsCompatible(logger, tt.currentVersion)
+			result, err := m.IsCompatible(nil, tt.currentVersion)
 
 			if tt.expectError {
 				assert.Error(t, err)

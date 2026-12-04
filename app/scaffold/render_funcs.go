@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -18,14 +19,24 @@ import (
 	"github.com/hay-kot/scaffold/app/core/engine"
 	"github.com/hay-kot/scaffold/app/core/rwfs"
 	"github.com/huandu/xstrings"
-	"github.com/rs/zerolog/log"
 )
 
 type RWFSArgs struct {
 	ReadFS  rwfs.ReadFS
 	WriteFS rwfs.WriteFS
 	Project *Project
+	// Logger receives debug and warning logs. Nil discards them.
+	Logger *slog.Logger
 }
+
+func (a *RWFSArgs) logger() *slog.Logger {
+	if a.Logger == nil {
+		return discardLogger
+	}
+	return a.Logger
+}
+
+var discardLogger = slog.New(slog.DiscardHandler)
 
 // errSkipRender is used to skip rendering a file when a guard returns it.
 // this should only be used in guards.
@@ -147,7 +158,7 @@ func guardRewrite(args *RWFSArgs) filepathGuard {
 		for _, rewrite := range args.Project.Conf.Rewrites {
 			match, err := doublestar.Match(rewrite.From, path)
 			if err != nil {
-				log.Debug().Err(err).Str("path", path).Str("pattern", rewrite.From).Msg("rewrite pattern match")
+				args.logger().Debug("rewrite pattern match", "error", err, "path", path, "pattern", rewrite.From)
 				return "", err
 			}
 
@@ -164,7 +175,7 @@ func guardRenderPath(s *engine.Engine, vars any) filepathGuard {
 	return func(outpath string, f fs.DirEntry) (string, error) {
 		outpath, err := s.TmplString(outpath, vars)
 		if err != nil {
-			log.Debug().Err(err).Str("path", outpath).Msg("failed to render project path")
+			s.Logger().Debug("failed to render project path", "error", err, "path", outpath)
 			return "", err
 		}
 
@@ -196,7 +207,7 @@ func guardNoClobber(args *RWFSArgs) filepathGuard {
 		wf, err := args.WriteFS.Open(outputPath(args, outpath))
 		if err == nil {
 			_ = wf.Close()
-			log.Debug().Str("path", outpath).Msg("file exists and no-clobber is set to true")
+			args.logger().Debug("file exists and no-clobber is set to true", "path", outpath)
 			return "", errFileExists
 		}
 
@@ -235,7 +246,6 @@ func filePerm(d fs.DirEntry) fs.FileMode {
 
 	info, err := d.Info()
 	if err != nil {
-		log.Debug().Err(err).Msg("failed to stat template file, using default permissions")
 		return defaultFilePerm
 	}
 
@@ -256,7 +266,7 @@ func guardDirectories(args *RWFSArgs) filepathGuard {
 				err := args.WriteFS.MkdirAll(outpath, dirPerm)
 				if err != nil {
 					if !os.IsExist(err) {
-						log.Debug().Err(err).Str("path", outpath).Msg("failed to create directory")
+						args.logger().Debug("failed to create directory", "error", err, "path", outpath)
 						return "", err
 					}
 				}
@@ -284,7 +294,7 @@ func guardFeatureFlag(e *engine.Engine, args *RWFSArgs, vars engine.Vars) filepa
 				for _, pattern := range feature.Globs {
 					match, err := doublestar.Match(pattern, outpath)
 					if err != nil {
-						log.Debug().Err(err).Str("path", outpath).Str("pattern", pattern).Msg("feature pattern match")
+						args.logger().Debug("feature pattern match", "error", err, "path", outpath, "pattern", pattern)
 						return "", err
 					}
 
@@ -350,7 +360,7 @@ type processFileArgs struct {
 func processFile(eng *engine.Engine, args *RWFSArgs, pf processFileArgs) error {
 	f, err := args.ReadFS.Open(pf.sourcePath)
 	if err != nil {
-		log.Debug().Err(err).Str("path", pf.sourcePath).Msg("failed to open file")
+		args.logger().Debug("failed to open file", "error", err, "path", pf.sourcePath)
 		return err
 	}
 
@@ -369,13 +379,10 @@ func processFile(eng *engine.Engine, args *RWFSArgs, pf processFileArgs) error {
 			continue
 		}
 
-		log.Debug().Str("outputh", pf.outpath).Str("glob", delimOverride.Glob).Msg("matched delimiter override")
+		args.logger().Debug("matched delimiter override", "outputh", pf.outpath, "glob", delimOverride.Glob)
 
 		if delimOverride.Left == "" || delimOverride.Right == "" {
-			log.Error().
-				Str("left", delimOverride.Left).
-				Str("right", delimOverride.Right).
-				Msg("override delimiters must not be empty")
+			args.logger().Error("override delimiters must not be empty", "left", delimOverride.Left, "right", delimOverride.Right)
 		}
 
 		delimLeft = delimOverride.Left
@@ -451,7 +458,7 @@ func expandEachDir(eng *engine.Engine, args *RWFSArgs, guards []filepathGuard, s
 				if isSkip(err) {
 					return nil
 				}
-				log.Debug().Err(err).Str("outpath", outpath).Int("guard", i).Msg("guard failed")
+				args.logger().Debug("guard failed", "error", err, "outpath", outpath, "guard", i)
 				return err
 			}
 		}
@@ -544,7 +551,7 @@ func RenderRWFS(eng *engine.Engine, args *RWFSArgs, vars engine.Vars) error {
 				}
 
 				if len(items) == 0 {
-					log.Warn().Str("var", varName).Msg("each variable is empty, no files generated")
+					args.logger().Warn("each variable is empty, no files generated", "var", varName)
 					if d.IsDir() {
 						return fs.SkipDir
 					}
@@ -624,7 +631,7 @@ func RenderRWFS(eng *engine.Engine, args *RWFSArgs, vars engine.Vars) error {
 							if isSkip(err) {
 								goto nextFileItem
 							}
-							log.Debug().Err(err).Str("outpath", outpath).Int("guard", gi).Msg("guard failed")
+							args.logger().Debug("guard failed", "error", err, "outpath", outpath, "guard", gi)
 							return err
 						}
 					}
@@ -658,7 +665,7 @@ func RenderRWFS(eng *engine.Engine, args *RWFSArgs, vars engine.Vars) error {
 					return err
 				}
 
-				log.Debug().Str("path", path).Str("pattern", pattern).Bool("match", match).Msg("skip pattern match")
+				args.logger().Debug("skip pattern match", "path", path, "pattern", pattern, "match", match)
 				if !match {
 					continue
 				}
@@ -710,11 +717,11 @@ func RenderRWFS(eng *engine.Engine, args *RWFSArgs, vars engine.Vars) error {
 					return nil
 				}
 
-				log.Debug().Err(err).Str("outpath", outpath).Int("guard", i).Msg("guard failed")
+				args.logger().Debug("guard failed", "error", err, "outpath", outpath, "guard", i)
 				return err
 			}
 
-			log.Debug().Str("outpath", outpath).Int("guard", i).Msg("guard")
+			args.logger().Debug("guard", "outpath", outpath, "guard", i)
 		}
 
 		outpath = outputPath(args, outpath)
@@ -771,7 +778,7 @@ func injectInto(eng *engine.Engine, args *RWFSArgs, injection Injectable, path s
 	if info, err := f.Stat(); err == nil {
 		perm = info.Mode().Perm()
 	} else {
-		log.Debug().Err(err).Str("path", path).Msg("failed to stat injection target, using default permissions")
+		args.logger().Debug("failed to stat injection target, using default permissions", "error", err, "path", path)
 	}
 
 	outbytes, err := Inject(f, out, injection.At, injection.Mode)

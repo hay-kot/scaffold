@@ -90,7 +90,7 @@ func (ctrl *Controller) Snip(args []string, flags FlagsSnip) error {
 		messages = os.Stderr
 	}
 
-	ok, err := conf.Metadata.IsCompatible(log.Logger, ctrl.Version)
+	ok, err := conf.Metadata.IsCompatible(ctrl.engine.Logger(), ctrl.Version)
 	if err != nil {
 		return err
 	}

@@ -258,3 +258,34 @@ questions:
 	assert.True(t, res.Valid(), res.Errors.Fields)
 	assert.Equal(t, []string{"go"}, res.Answers["langs"])
 }
+
+func TestResolve_ListDropsEmptyEntries(t *testing.T) {
+	tmpl, err := sdk.Load(templateFS(`
+questions:
+  - name: tags
+    prompt: {message: Tags, loop: true}
+    validate: {required: true}
+`, "x"))
+	require.NoError(t, err)
+
+	tests := []struct {
+		name   string
+		answer any
+		want   []string
+		valid  bool
+	}{
+		{name: "empty string", answer: "", want: []string{}, valid: false},
+		{name: "blank row", answer: []any{""}, want: []string{}, valid: false},
+		{name: "blank among entries", answer: []any{"a", "", "b"}, want: []string{"a", "b"}, valid: true},
+		{name: "string slice", answer: []string{"", "a"}, want: []string{"a"}, valid: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := tmpl.Resolve(map[string]any{"tags": tt.answer})
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, res.Answers["tags"])
+			assert.Equal(t, tt.valid, res.Valid(), res.Errors.Fields)
+		})
+	}
+}

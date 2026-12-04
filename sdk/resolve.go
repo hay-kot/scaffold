@@ -188,12 +188,16 @@ func coerceBool(v any) (bool, error) {
 	}
 }
 
+// coerceStrings drops empty entries, so an empty form field counts as no
+// answer for `required` and `min`. The CLI's list prompt never records an
+// empty entry either.
 func coerceStrings(v any) ([]string, error) {
+	var out []string
 	switch v := v.(type) {
 	case []string:
-		return slices.Clone(v), nil
+		out = slices.Clone(v)
 	case []any:
-		out := make([]string, 0, len(v))
+		out = make([]string, 0, len(v))
 		for _, e := range v {
 			s, err := coerceString(e)
 			if err != nil {
@@ -201,12 +205,12 @@ func coerceStrings(v any) ([]string, error) {
 			}
 			out = append(out, s)
 		}
-		return out, nil
 	case string:
-		return []string{v}, nil
+		out = []string{v}
 	default:
 		return nil, errors.New("must be a list of strings")
 	}
+	return slices.DeleteFunc(out, func(s string) bool { return s == "" }), nil
 }
 
 // validate applies the same validators as the CLI's prompts, and also

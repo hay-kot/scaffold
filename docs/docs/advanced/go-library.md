@@ -32,6 +32,7 @@ if err != nil {
 | `sdk.WithFuncs(template.FuncMap)` | Adds template functions. A function with a built-in name replaces it. |
 | `sdk.WithUnsafeFuncs()` | Keeps `env`, `expandenv`, `expandEnv` and `getHostByName`. They are removed by default, so a template can't read the host's environment or network. |
 | `sdk.WithLogger(*slog.Logger)` | Receives template and render logs. They are discarded by default. |
+| `sdk.WithStrictPresetKeys()` | Makes `CheckPresets` report a preset key that names no question. See [Checking Presets](#checking-presets). |
 | `sdk.WithLimits(sdk.Limits)` | Bounds each render: `MaxSteps`, `MaxOutputBytes` and `Timeout`. See [Limits](#limits). |
 
 ## Describing the Questions
@@ -152,3 +153,14 @@ for _, perr := range tmpl.CheckPresets(ctx) {
 ```
 
 Presets go through `Render`, so a preset that leaves a question out gets its default. `scaffold new --no-prompt --preset` leaves that key missing instead. In project mode, a preset with no `Project` renders as `scaffold-check` (`sdk.CheckProjectName`), where the CLI makes up a random name.
+
+With `sdk.WithStrictPresetKeys()`, `CheckPresets` also reports each preset key that names no question, so a typo such as `nme: x` fails the check instead of testing the default. Each one comes as a `PresetError` that wraps `*sdk.UnknownPresetKeyError`:
+
+```go
+var kerr *sdk.UnknownPresetKeyError
+if errors.As(perr, &kerr) {
+    fmt.Println(perr.Preset, kerr.Key) // winter nme
+}
+```
+
+Strict keys are off by default, because a template can read a preset key that has no question through `.Scaffold`.

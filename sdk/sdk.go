@@ -28,6 +28,7 @@ type config struct {
 	unsafe bool
 	logger *slog.Logger
 	limits Limits
+	strict bool
 }
 
 // WithFuncs adds template functions on top of the default set. A function
@@ -86,6 +87,16 @@ var ErrLimitExceeded = errors.New("render limit exceeded")
 func WithLimits(l Limits) Option {
 	return func(c *config) {
 		c.limits = l
+	}
+}
+
+// WithStrictPresetKeys makes [Template.CheckPresets] report a preset key
+// that names no question, as a [PresetError] that wraps an
+// [*UnknownPresetKeyError]. Without it, Render ignores such keys for
+// questions, and so does the CLI.
+func WithStrictPresetKeys() Option {
+	return func(c *config) {
+		c.strict = true
 	}
 }
 

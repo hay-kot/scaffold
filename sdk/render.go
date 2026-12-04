@@ -239,6 +239,17 @@ func (e PresetError) Unwrap() error {
 	return e.Err
 }
 
+// UnknownPresetKeyError reports a preset key that names no question. With
+// [WithStrictPresetKeys], [Template.CheckPresets] returns one, wrapped in a
+// [PresetError], for each such key.
+type UnknownPresetKeyError struct {
+	Key string
+}
+
+func (e *UnknownPresetKeyError) Error() string {
+	return fmt.Sprintf("unknown key %q: no question has this name", e.Key)
+}
+
 var noValue = []byte("<no value>")
 
 // CheckProjectName is the project name [Template.CheckPresets] uses for a
@@ -255,10 +266,21 @@ const CheckProjectName = "scaffold-check"
 // out gets its default, where the CLI's --no-prompt leaves the key missing.
 // In project mode, a preset with no Project gets [CheckProjectName], as the
 // CLI makes up a name for one.
+//
+// With [WithStrictPresetKeys], each preset key that names no question comes
+// first in the preset's errors, in key order, as an [*UnknownPresetKeyError].
+// The preset still renders. In project mode, Project is a question.
 func (t *Template) CheckPresets(ctx context.Context) []PresetError {
 	var errs []PresetError
 	for _, name := range sortedKeys(t.project.Conf.Presets) {
 		preset := deepCopy(t.project.Conf.Presets[name]).(map[string]any)
+
+		if t.cfg.strict {
+			for _, key := range t.unknownKeys(preset) {
+				errs = append(errs, PresetError{Preset: name, Err: &UnknownPresetKeyError{Key: key}})
+			}
+		}
+
 		if project, _ := preset["Project"].(string); t.project.ProjectMode() && project == "" {
 			preset["Project"] = CheckProjectName
 		}
@@ -284,4 +306,14 @@ func (t *Template) CheckPresets(ctx context.Context) []PresetError {
 		}
 	}
 	return errs
+}
+
+func (t *Template) unknownKeys(preset map[string]any) []string {
+	var unknown []string
+	for _, key := range sortedKeys(preset) {
+		if !slices.ContainsFunc(t.questions, func(q scaffold.Question) bool { return q.Name == key }) {
+			unknown = append(unknown, key)
+		}
+	}
+	return unknown
 }

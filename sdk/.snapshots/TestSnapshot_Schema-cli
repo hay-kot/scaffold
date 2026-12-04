@@ -1,0 +1,66 @@
+{
+  "pre": "# Example CLI scaffold\n\nThis is an example CLI scaffold that can be used to generate a CLI application.\n",
+  "post": "# You've generated a CLI application!\n\nYou can now run the following commands:\n\n- `go run main.go` - Runs the main application and supports passing CLI args\n",
+  "needs_name": true,
+  "groups": [
+    {
+      "name": "default",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "Project",
+          "kind": "input",
+          "message": "Project Name",
+          "description": "The name your project will be generated with",
+          "default": "",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "description",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "description",
+          "kind": "input",
+          "message": "Description of the project",
+          "default": "",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "colors",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "colors",
+          "kind": "multiselect",
+          "message": "Colors of the project",
+          "default": [
+            "red",
+            "green"
+          ],
+          "options": [
+            "red",
+            "green",
+            "blue",
+            "yellow"
+          ],
+          "required": false
+        }
+      ]
+    }
+  ],
+  "presets": {
+    "default": {
+      "Project": "scaffold-test-default",
+      "colors": [
+        "red",
+        "green"
+      ],
+      "description": "This is a test description"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "needs_name": true,
+  "groups": [
+    {
+      "name": "default",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "Project",
+          "kind": "input",
+          "message": "Project Name",
+          "description": "The name your project will be generated with",
+          "default": "",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "presets": {
+    "default": {
+      "Project": "scaffold-test-default"
+    }
+  }
+}

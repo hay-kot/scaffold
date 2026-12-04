@@ -1,0 +1,122 @@
+{
+  "pre": "# Example Prompts\n\nThis is an example of all the prompts available in the CLI.\n",
+  "post": "# All Set\n\nYou're Done!\n\n- Input:         {{ .Scaffold.input }} (type={{ typeOf  .Scaffold.input }})\n- Looped:        {{ .Scaffold.looped | join \", \" }} (type={{ typeOf  .Scaffold.looped }})\n- Multiline:     {{ .Scaffold.multiline }} (type={{ typeOf  .Scaffold.multiline }})\n- Single Select: {{ .Scaffold.singleselect }} (type={{ typeOf  .Scaffold.singleselect }})\n- Multi Select:  {{ .Scaffold.multiselect | join \", \" }} (type={{ typeOf  .Scaffold.multiselect }})\n- Confirm:       {{ .Scaffold.confirm }} (type={{ typeOf  .Scaffold.confirm }})\n",
+  "needs_name": true,
+  "groups": [
+    {
+      "name": "default",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "Project",
+          "kind": "input",
+          "message": "Project Name",
+          "description": "The name your project will be generated with",
+          "default": "",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "inputs",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "input",
+          "kind": "input",
+          "message": "Basic Input",
+          "description": "This is a basic text input",
+          "default": "",
+          "required": false
+        },
+        {
+          "name": "looped",
+          "kind": "list",
+          "message": "Looped Input",
+          "description": "This is a looped input, submit empty value to stop looping",
+          "default": [
+            "asdadsf"
+          ],
+          "required": true,
+          "min": 1,
+          "max": 2,
+          "pattern": "^[a-z]+(-[a-z]+)*$",
+          "pattern_hint": "inputs must be in kebab-case"
+        },
+        {
+          "name": "multiline",
+          "kind": "text",
+          "message": "Multiline Input",
+          "default": "",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "hidden",
+      "conditional": true,
+      "questions": [
+        {
+          "name": "hidden",
+          "kind": "input",
+          "message": "Hidden Input",
+          "description": "This input group is shown conditionally",
+          "default": "",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "selects",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "singleselect",
+          "kind": "select",
+          "message": "Single Select",
+          "description": "This is a single select prompt",
+          "default": "Option 2",
+          "options": [
+            "Option 1",
+            "Option 2",
+            "Option 3",
+            "Option 4"
+          ],
+          "required": false
+        },
+        {
+          "name": "multiselect",
+          "kind": "multiselect",
+          "message": "Multi Select",
+          "description": "This is a multi select prompt",
+          "default": [
+            "Option 4"
+          ],
+          "options": [
+            "Option 1",
+            "Option 2",
+            "Option 3",
+            "Option 4"
+          ],
+          "required": true,
+          "min": 2,
+          "max": 3
+        }
+      ]
+    },
+    {
+      "name": "confirms",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "confirm",
+          "kind": "confirm",
+          "message": "Confirm",
+          "description": "This is a confirm prompt",
+          "default": false,
+          "required": false
+        }
+      ]
+    }
+  ]
+}

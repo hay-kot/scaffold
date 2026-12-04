@@ -1,0 +1,19 @@
+demo-proj:  (type=dir)
+	main.go:  (type=file)
+		package main
+		
+		import (
+			"fmt"
+		)
+		
+		func main() {
+			fmt.Println("colors=red, green description=This is a test description")
+		}
+		
+
+# You've generated a CLI application!
+
+You can now run the following commands:
+
+- `go run main.go` - Runs the main application and supports passing CLI args
+

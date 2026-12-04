@@ -1,0 +1,45 @@
+{
+  "pre": "# Example Role scaffold\n\nThis is an example Role scaffold that can be used to generate a Role. It uses\nthe \"template\" feature to generate a Role within an exiting project.\n",
+  "needs_name": false,
+  "groups": [
+    {
+      "name": "role_name",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "role_name",
+          "kind": "input",
+          "message": "What's The Role Name?",
+          "default": "",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "toggle",
+      "conditional": false,
+      "questions": [
+        {
+          "name": "toggle",
+          "kind": "confirm",
+          "message": "Do you want to toggle the next question?",
+          "default": false,
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "description",
+      "conditional": true,
+      "questions": [
+        {
+          "name": "description",
+          "kind": "input",
+          "message": "What's The Role Description?",
+          "default": "",
+          "required": false
+        }
+      ]
+    }
+  ]
+}

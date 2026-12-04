@@ -160,12 +160,12 @@ func (ctrl *Controller) runHook(
 		return nil
 	}
 
-	err = wfs.RunHook(hookPrefix, []byte(rendered), nil)
-	if err != nil && !errors.Is(err, rwfs.ErrHooksNotSupported) {
-		return err
+	runner, ok := wfs.(rwfs.HookRunner)
+	if !ok {
+		return nil
 	}
 
-	return nil
+	return runner.RunHook(hookPrefix, []byte(rendered), nil)
 }
 
 // shouldRunHooks will resolve the users RunHooks preference and either return the preference

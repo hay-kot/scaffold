@@ -9,7 +9,10 @@ import (
 	"path/filepath"
 )
 
-var _ WriteFS = &OsWFS{}
+var (
+	_ WriteFS    = &OsWFS{}
+	_ HookRunner = &OsWFS{}
+)
 
 type OsWFS struct {
 	fs.FS

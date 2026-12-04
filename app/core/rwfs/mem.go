@@ -5,6 +5,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"syscall"
 	"testing/fstest"
 )
 
@@ -21,8 +22,21 @@ func NewMemoryWFS() *MemoryWFS {
 	return &MemoryWFS{files: fstest.MapFS{}}
 }
 
-func cleanPath(name string) string {
-	return path.Clean(strings.TrimPrefix(name, "/"))
+// cleanPath accepts the paths the OS writer accepts relative to its root and
+// rejects anything that would leave the root, so every stored key stays
+// reachable through Open.
+func cleanPath(op, name string) (string, error) {
+	cleaned := path.Clean(strings.TrimPrefix(name, "/"))
+	if cleaned != "." && !fs.ValidPath(cleaned) {
+		return "", &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
+	}
+	return cleaned, nil
+}
+
+// notDirError matches what the OS writer returns. It must not be ErrExist:
+// callers treat ErrExist from MkdirAll as an existing directory.
+func notDirError(op, name string) error {
+	return &fs.PathError{Op: op, Path: name, Err: syscall.ENOTDIR}
 }
 
 func (m *MemoryWFS) Open(name string) (fs.File, error) {
@@ -35,7 +49,10 @@ func (m *MemoryWFS) Open(name string) (fs.File, error) {
 }
 
 func (m *MemoryWFS) MkdirAll(name string, perm fs.FileMode) error {
-	name = cleanPath(name)
+	name, err := cleanPath("mkdir", name)
+	if err != nil {
+		return err
+	}
 	if name == "." {
 		return nil
 	}
@@ -43,21 +60,37 @@ func (m *MemoryWFS) MkdirAll(name string, perm fs.FileMode) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if err := m.checkNoFileAncestor("mkdir", name); err != nil {
+		return err
+	}
+	if f, ok := m.files[name]; ok && !f.Mode.IsDir() {
+		return notDirError("mkdir", name)
+	}
+
 	for dir := name; dir != "."; dir = path.Dir(dir) {
-		if f, ok := m.files[dir]; ok {
-			if !f.Mode.IsDir() {
-				return &fs.PathError{Op: "mkdir", Path: dir, Err: fs.ErrExist}
-			}
-			continue
+		if _, ok := m.files[dir]; !ok {
+			m.files[dir] = &fstest.MapFile{Mode: fs.ModeDir | perm.Perm()}
 		}
-		m.files[dir] = &fstest.MapFile{Mode: fs.ModeDir | perm.Perm()}
 	}
 
 	return nil
 }
 
+// checkNoFileAncestor must be called with m.mu held.
+func (m *MemoryWFS) checkNoFileAncestor(op, name string) error {
+	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+		if f, ok := m.files[dir]; ok && !f.Mode.IsDir() {
+			return notDirError(op, dir)
+		}
+	}
+	return nil
+}
+
 func (m *MemoryWFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
-	name = cleanPath(name)
+	name, err := cleanPath("write", name)
+	if err != nil {
+		return err
+	}
 	if name == "." {
 		return &fs.PathError{Op: "write", Path: name, Err: fs.ErrInvalid}
 	}
@@ -65,6 +98,9 @@ func (m *MemoryWFS) WriteFile(name string, data []byte, perm fs.FileMode) error 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if err := m.checkNoFileAncestor("write", name); err != nil {
+		return err
+	}
 	if f, ok := m.files[name]; ok && f.Mode.IsDir() {
 		return &fs.PathError{Op: "write", Path: name, Err: fs.ErrExist}
 	}

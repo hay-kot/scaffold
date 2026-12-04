@@ -162,7 +162,9 @@ func kindOf(q scaffold.Question) (Kind, bool) {
 
 // defaultValue is the answer the CLI records for a question the user leaves
 // as it is, or that sits in a hidden group. A select falls back to its first
-// option, because the CLI's select always has one highlighted.
+// option, because the CLI's select always has one highlighted. A multiselect
+// keeps only the defaults that are options, because the CLI's multiselect
+// builds its answer from the options it shows.
 func defaultValue(q scaffold.Question, kind Kind) any {
 	def := q.Prompt.Default
 
@@ -177,7 +179,12 @@ func defaultValue(q scaffold.Question, kind Kind) any {
 			return opts[0]
 		}
 		return s
-	case KindMultiSelect, KindList:
+	case KindMultiSelect:
+		opts := *q.Prompt.Options
+		return slices.DeleteFunc(defaultStrings(def), func(s string) bool {
+			return !slices.Contains(opts, s)
+		})
+	case KindList:
 		return defaultStrings(def)
 	default:
 		s, _ := def.(string)

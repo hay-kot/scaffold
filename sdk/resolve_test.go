@@ -242,3 +242,19 @@ func TestValidationError(t *testing.T) {
 	err := &sdk.ValidationError{Fields: map[string]string{"b": "two", "a": "one"}}
 	assert.EqualError(t, err, "invalid answers: a: one; b: two")
 }
+
+func TestResolve_MultiselectDefaultKeepsOnlyOptions(t *testing.T) {
+	tmpl, err := sdk.Load(templateFS(`
+questions:
+  - name: langs
+    prompt: {message: Langs, multi: true, options: [go, rust], default: [go, python]}
+`, "x"))
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"go"}, tmpl.Schema().Groups[0].Questions[0].Default)
+
+	res, err := tmpl.Resolve(nil)
+	require.NoError(t, err)
+	assert.True(t, res.Valid(), res.Errors.Fields)
+	assert.Equal(t, []string{"go"}, res.Answers["langs"])
+}

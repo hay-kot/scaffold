@@ -2,6 +2,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -125,25 +126,61 @@ func New(options ...Option) *Engine {
 	fm["toSingular"] = client.Singular
 	fm["toPlural"] = client.Plural
 
-	// Re-usable Partials
-	fm["partial"] = func(name string, data any) (string, error) {
+	fm["partial"] = e.partialFunc(0)
+
+	maps.Copy(fm, cfg.funcs)
+
+	return e
+}
+
+// maxPartialDepth is how deep partials may call partials. Each partial call
+// runs a new template execution, so text/template's own depth limit never
+// applies, and a partial that calls itself would recurse until Go's fatal,
+// unrecoverable stack overflow.
+const maxPartialDepth = 64
+
+// partialDepthError reports partials nested deeper than maxPartialDepth,
+// which usually means a partial calls itself.
+type partialDepthError struct {
+	Name string
+}
+
+func (e *partialDepthError) Error() string {
+	return fmt.Sprintf("partial %q: partials nest more than %d deep; does a partial call itself?", e.Name, maxPartialDepth)
+}
+
+// partialFunc returns the `partial` template func for one nesting depth. The
+// depth travels in the func each nested execution gets, not in shared state,
+// so concurrent renders on one Engine count their depths apart.
+func (e *Engine) partialFunc(depth int) func(name string, data any) (string, error) {
+	return func(name string, data any) (string, error) {
 		tmpl, exists := e.partials[name]
 		if !exists {
 			return "", fmt.Errorf("partial not found: %s", name)
 		}
+		if depth >= maxPartialDepth {
+			return "", &partialDepthError{Name: name}
+		}
+
+		nested, err := tmpl.Clone()
+		if err != nil {
+			return "", err
+		}
+		nested.Funcs(template.FuncMap{"partial": e.partialFunc(depth + 1)})
 
 		var buf strings.Builder
-		err := tmpl.Execute(&buf, data)
-		if err != nil {
+		if err := nested.Execute(&buf, data); err != nil {
+			// Return the depth error as it is: wrapped once per level, it
+			// would repeat the template position maxPartialDepth times.
+			var depthErr *partialDepthError
+			if errors.As(err, &depthErr) {
+				return "", depthErr
+			}
 			return "", err
 		}
 
 		return buf.String(), nil
 	}
-
-	maps.Copy(fm, cfg.funcs)
-
-	return e
 }
 
 // Logger returns the engine's logger. It is never nil.

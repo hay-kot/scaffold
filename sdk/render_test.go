@@ -153,3 +153,19 @@ presets:
 
 	assert.Equal(t, "typo", errs[2].Preset)
 }
+
+func TestRender_RecursivePartialIsAnError(t *testing.T) {
+	tmpl, err := sdk.Load(fstest.MapFS{
+		"scaffold.yaml":      {Data: []byte("questions: []\npresets:\n  default: {}\n")},
+		"templates/out.md":   {Data: []byte(`{{ partial "loop" . }}`)},
+		"partials/loop.tmpl": {Data: []byte(`{{ partial "loop" . }}`)},
+	})
+	require.NoError(t, err)
+
+	_, err = tmpl.Render(context.Background(), nil)
+	require.ErrorContains(t, err, `partial "loop": partials nest more than 64 deep`)
+
+	errs := tmpl.CheckPresets(context.Background())
+	require.Len(t, errs, 1)
+	assert.ErrorContains(t, errs[0], "nest more than 64 deep")
+}

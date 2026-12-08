@@ -16,7 +16,7 @@ require (
 	github.com/go-git/go-git/v5 v5.19.3
 	github.com/go-sprout/sprout v1.1.2
 	github.com/hashicorp/go-version v1.9.0
-	github.com/huandu/xstrings v1.6.4
+	github.com/huandu/xstrings v1.6.8
 	github.com/rs/zerolog v1.35.1
 	github.com/sahilm/fuzzy v0.1.3
 	github.com/stretchr/testify v1.12.1
